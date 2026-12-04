@@ -4,6 +4,10 @@
 設計の正本は ../README.md「作図パイプラインの設計」節。
 **コードは Scripts/figure/ と共有しない** (260917 決定・規約の例外)が、
 数値と描き方は Scripts/figure/plot_summary.py に合わせてある (右余白だけは 261125 に 16S 側を先に 4 → 6 mm にした):
+  **点の重なりをほどく処理 (spread_overlaps) を入れてある (261202 に入れ、261203 に改良版へ替えた)。ただし dots_mean_sd (#1・#3 の点の図) だけ。**
+  16S は dots_mean_sd より後に set_ylim を呼ぶので、`ylim_changed` に繋いで軸が決まるたびに点の位置を引き直す
+  (figure 側は軸を決めてから点を描く)。
+  ⚠️ **棒の図 (#10) は未追従**＝figures.py が DOT_JITTER を直に使って点を描き、dots_mean_sd を通らないため。
   固定 mm レイアウト (tight_layout / bbox_inches="tight" は使わない)・軸高 48 mm・前景 #222222・
   フォント 基準 9 / 軸ラベル 10 / 星 9・箱の幅 0.55・群色の透明度 0.55・点は前景色。
 """
@@ -45,6 +49,7 @@ plt.rcParams.update({
     "xtick.color": GREY, "ytick.color": GREY,
     "pdf.fonttype": 42, "ps.fonttype": 42,
     "mathtext.default": "regular",   # 下付きなどの数式部分も本文と同じ Helvetica で描く
+    "hatch.linewidth": 0.6,          # 斜線の太さ (style.groups の hatch。261201 本人決定の見本と同じ 0.6 pt)
 })
 
 
@@ -225,14 +230,109 @@ def box_panel(labels: list[str], ylabel: str):
 
 DOT_S = 10                     # 群の図の点の大きさ（面積）。14 と 10 を実物で比べて 10 に決定（260921）
 DOT_JITTER = 0.2               # 点の横の散らし幅（±。1 群の幅 = 1）。乱数の種は JITTER_SEED で固定
+# 重なった点を横へずらす（261203 本人決定。Scripts/figure/plot_summary.spread_overlaps と同じ規則）。
+# 散らしが乱数なので、同じ値・近い値の検体が近くに落ちると点が重なり、図の点の数が n と合わなくなる。
+DOT_DIAM_MM = 2.0 * (DOT_S / np.pi) ** 0.5 * 25.4 / 72.0   # 点の直径 mm（面積 pt^2 → 直径 mm）
+DOT_MIN_GAP_MM = DOT_DIAM_MM   # これより近い点どうしは重なっているとみなす（中心間距離 = 直径 ＝ 円が接する）
+SPREAD_HALF = 0.4              # 重なった点をずらしてよい範囲（±。1 群の幅 = 1。plot_summary.SPREAD_HALF と同じ）
 MEAN_HALF = 0.25               # 平均の横線の半分の長さ（1 群の幅の約半分 = ±0.25）
 MEAN_LW = 0.8                  # 平均の横線の太さ (pt)。エラーバー・軸と同じ 0.8 pt（260921 決定。1.2 と比較）
 
 
-def dots_mean_sd(ax, data: list, colors: list[str], hollow: list | None = None) -> list[tuple[float, float]]:
+HATCH_LW = 0.6                 # 斜線の太さ (pt)。棒の外枠と同じ (261201 本人決定の見本 color_trial12 と同じ)
+HATCH_EDGE_LW = 0.6            # 斜線の棒の外枠 (白地の棒の形が分かるように)
+
+
+def hatch_of(n: int) -> str:
+    """斜線の本数 → matplotlib の hatch。本数 1 = 1 インチに 3 本・45 度 (261201 に 1200 dpi で数えて確かめた)。"""
+    return "/" * int(n)
+
+
+def patch_kw(look, alpha: float = 1.0, edge_lw: float = HATCH_EDGE_LW) -> dict:
+    """棒・帯・凡例の四角の塗り方 (2.0.0)。look = 群の見た目 (plotcfg.filled の辞書) か色の文字列。
+    斜線なし → 群の色 (alpha) で塗る / 斜線あり → 白地に群の色 (alpha) の斜線と外枠 (261201 本人決定: 線も塗りと同じ濃さ)。"""
+    if isinstance(look, str):
+        look = {"color": look, "hatch": 0}
+    rgba = (*matplotlib.colors.to_rgb(look["color"]), alpha)
+    if not look.get("hatch"):
+        return dict(facecolor=rgba, lw=0)
+    return dict(facecolor="white", edgecolor=rgba, hatch=hatch_of(look["hatch"]), lw=edge_lw)
+
+
+def inner_edge(patch):
+    """斜線の四角 (白地) の外枠を内側に描く (261201 本人指示「外枠で大きさが変わらないように」)。
+    線を 2 倍の太さにして四角自身で切り抜くので、見える線は内側の半分 (= 元の太さ) だけになり、外形は塗りの四角と同じ。
+    外枠の無い四角 (塗り) はそのまま。"""
+    if patch.get_hatch() and patch.get_linewidth() > 0:
+        patch.set_linewidth(patch.get_linewidth() * 2)
+        patch.set_clip_path(patch)                     # 四角なので、四角自身の外形 (表示の座標) で切り抜かれる
+        patch.set_clip_on(True)                        # 軸の外に描く帯 (clip_on=False) でも、自分の外形では切り抜く
+    return patch
+
+
+def add_look_patch(ax, patch):
+    """四角を軸に足し、斜線なら外枠を内側にする。"""
+    ax.add_patch(patch)
+    return inner_edge(patch)
+
+
+def scatter_look(ax, x, y, look: dict, s: float, **kw):
+    """群の見た目 (記号・白抜き・大きさ) で散布する (style.groups に marker・open・scale を書いたとき。2.0.0)。"""
+    return scatter_subgroup(ax, x, y, look["color"], look, look.get("marker", "o"), s=s, **kw)
+
+
+def spread_overlaps(jx, v, center, y_tol, min_gap):
+    """重なった点だけを横へずらす（261203 本人決定。261202 の版を置き換え）。
+
+    Scripts/figure/plot_summary.spread_overlaps と同じ規則（コードは共有しない方針なので写し）:
+    値の小さい順に置き、置いた点と中心間が直径より近ければ、±SPREAD_HALF 群の中で元に一番近い空きへ横にずらす。"""
+    jx = np.array(jx, dtype=float)
+    v = np.asarray(v, dtype=float)
+    out = jx.copy()
+    placed = []
+    grid = center + np.linspace(-SPREAD_HALF, SPREAD_HALF, 161)   # 0.005 群 (0.04 mm) 刻みで空きを探す
+
+    def nearest(x, idx):   # 置いた点との距離の 2 乗 (直径 = 1) の最小
+        if not placed:
+            return np.inf
+        p = np.asarray(placed)
+        return float(np.min(((x - out[p]) / min_gap) ** 2 + ((v[idx] - v[p]) / y_tol) ** 2))
+
+    for idx in np.argsort(v, kind="stable"):
+        if nearest(out[idx], idx) < 1.0 - 1e-9:
+            free = [x for x in grid if nearest(x, idx) >= 1.0 - 1e-9]
+            out[idx] = (min(free, key=lambda x: abs(x - jx[idx])) if free
+                        else max(grid, key=lambda x: nearest(x, idx)))
+        placed.append(idx)
+    return out
+
+
+def _spread_on_ylim(ax, pts):
+    """y 軸が決まってから、重なった点を横へ均す（261202）。
+
+    16S は dots_mean_sd より後に ax.set_ylim を呼ぶ（有意差のブラケット・目盛 5 個で軸が伸びる）ので、
+    `ylim_changed` に繋いで軸が決まるたびに点の位置を引き直す。pts = [(群の位置, 値, 元の x, 点の直径 mm,
+    [(PathCollection, その点の選び方), ...]), ...]。"""
+    def _apply(*_a):
+        lo, hi = ax.get_ylim()
+        if not np.isfinite([lo, hi]).all() or hi == lo:
+            return
+        for i, v, x0, diam, colls in pts:
+            if len(v) < 2:
+                continue
+            x = spread_overlaps(x0, v, i, diam / PLOT_H_MM * (hi - lo), diam / MM_PER_GROUP)
+            for coll, mask in colls:
+                coll.set_offsets(np.column_stack([x[mask], v[mask]]))
+    ax.callbacks.connect("ylim_changed", _apply)
+    _apply()
+
+
+def dots_mean_sd(ax, data: list, colors: list[str], hollow: list | None = None,
+                 looks: list[dict] | None = None) -> list[tuple[float, float]]:
     """群ごとの点 (群色・ランダムに横へ散らす・種は固定)＋平均の横線＋SD のエラーバー (前景色・キャップあり)。
     16S パイプラインの箱ひげ図をこの形に置き換えた (260921 指示。n = 3 の実験が多いため)。
-    hollow[i] が True の点は白抜き (中を白・外枠は群色)。返り値: 群ごとの (平均, SD)。"""
+    hollow[i] が True の点は白抜き (中を白・外枠は群色)。looks[i] = 群の見た目 (記号・白抜き・大きさ。2.0.0)。
+    返り値: 群ごとの (平均, SD)。"""
     rng = np.random.default_rng(JITTER_SEED)
     labels = getattr(ax, "_group_labels", None)
     if labels is not None:
@@ -241,13 +341,20 @@ def dots_mean_sd(ax, data: list, colors: list[str], hollow: list | None = None) 
     ax.tick_params(axis="x", length=plt.rcParams["ytick.major.size"], width=plt.rcParams["axes.linewidth"])
     ax.set_xlim(-0.5, len(data) - 0.5)
     stats = []
+    pts = []        # 重なりを均すために点を覚えておく（y 軸が決まってから引き直す。261202）
     for i, (v, c) in enumerate(zip(data, colors)):
         v = np.asarray(v, float)
         x = i + rng.uniform(-DOT_JITTER, DOT_JITTER, len(v))
         ho = np.asarray(hollow[i], bool) if hollow is not None else np.zeros(len(v), bool)
-        ax.scatter(x[~ho], v[~ho], s=DOT_S, color=c, lw=0.3, edgecolors="white", zorder=2)
+        lk = looks[i] if looks is not None else {"marker": "o", "open": False, "scale": 1}
+        mk, s_ = lk.get("marker", "o"), DOT_S * float(lk.get("scale", 1))
+        if lk.get("open"):                              # 群ごと白抜き (style.groups の open: true)
+            ho = np.ones(len(v), bool)
+        colls = [(ax.scatter(x[~ho], v[~ho], s=s_, marker=mk, color=c, lw=0.3, edgecolors="white", zorder=2), ~ho)]
         if ho.any():
-            ax.scatter(x[ho], v[ho], s=DOT_S, facecolors=OPEN_FACE, edgecolors=c, linewidths=OPEN_LW, zorder=2)
+            colls.append((ax.scatter(x[ho], v[ho], s=s_, marker=mk, facecolors=OPEN_FACE, edgecolors=c,
+                                     linewidths=OPEN_LW, zorder=2), ho))
+        pts.append((i, v, x, 2.0 * (s_ / np.pi) ** 0.5 * 25.4 / 72.0, colls))   # 直径は群ごとの大きさから
         if len(v) == 0:
             stats.append((np.nan, np.nan))
             continue
@@ -257,6 +364,7 @@ def dots_mean_sd(ax, data: list, colors: list[str], hollow: list | None = None) 
         if len(v) > 1:
             ax.errorbar(i, m, yerr=sd, fmt="none", ecolor=GREY, elinewidth=0.8, capsize=2.5, capthick=0.8, zorder=4)
         stats.append((m, sd))
+    _spread_on_ylim(ax, pts)   # y 軸が決まってから、重なった点を横へ均す（261202）
     return stats
 
 
@@ -293,12 +401,31 @@ def save_legend(path, G, markers: dict | None = None, present_subs: list | None 
     """凡例を別ファイルに出す (260921 決定。規約「同一凡例は 1 つに集約」)。
     群 (色)だけの版と、群＋サブグループ (記号)の版を作れる。"""
     from matplotlib.lines import Line2D
-    if G.color_by_subgroup:                         # サブグループごとに色を付けるとき（use_subgroup: true・show_group_subgroup: false）
-        h_g = [Line2D([], [], ls="", marker="o", ms=5, color=G.color[x], label=x) for x in G.order]
-        rows = [("Subgroup", h_g)]
+    from matplotlib.patches import Patch
+    from matplotlib.legend_handler import HandlerTuple
+
+    def handle(look: dict, label: str):
+        """群の凡例の 1 行 (2.0.0): 斜線を使う設定なら四角 (塗り or 白地に斜線)、群ごとの記号を書いた設定なら記号。
+        両方なら四角と記号を並べる。どちらも無ければ 1.x と同じ丸。"""
+        mk = Line2D([], [], ls="", marker=look.get("marker", "o"), ms=5 * float(look.get("scale", 1)) ** 0.5,
+                    color=look["color"], label=label,
+                    **({"markerfacecolor": OPEN_FACE, "markeredgecolor": look["color"], "markeredgewidth": OPEN_LW}
+                       if look.get("open") else {}))
+        if not G.has_hatch:
+            return mk
+        sq = Patch(label=label, **patch_kw(look))
+        return (sq, mk) if G.has_group_marker else sq
+
+    if G.color_by_subgroup:                         # 「群 サブグループ」ごとに見た目を書いたとき (use_subgroup: true)
+        items = [(G.look[x], x) for x in G.order]
+        title = "Subgroup"
     else:
-        h_g = [Line2D([], [], ls="", marker="o", ms=5, color=G.group_color[x], label=x) for x in G.group_order]
-        rows = [("Group", h_g)]
+        items = [(G.group_look[x], x) for x in G.group_order]
+        title = "Group"
+    h_g = [handle(lk, x) for lk, x in items]
+    if G.open_note and any(lk.get("open") for lk, _ in items):      # 群ごとの白抜き (style.groups の open) の意味
+        title += f"\n({G.open_note})"
+    rows = [(title, h_g, [x for _, x in items])]
     if markers:
         h_s = []
         for x in present_subs:
@@ -307,7 +434,8 @@ def save_legend(path, G, markers: dict | None = None, present_subs: list | None 
                      if spec.get("open") else {})
             h_s.append(Line2D([], [], ls="", marker=markers[x], color="#666666", label=x,
                               ms=5 * float(spec.get("scale", 1.0)) ** 0.5, **style))
-        rows.append(("Subgroup" + (f"\n({G.open_note})" if G.open_note else ""), h_s))
+        rows.append(("Subgroup" + (f"\n({G.open_note})" if G.open_note and any(
+            G.subgroups.get(x, {}).get("open") for x in present_subs) else ""), h_s, list(present_subs)))
     # 高さは他の図と同じ（下 20 + 軸 48 + 上 13 = 81 mm。Keynote でグリッドにそろえるため。260921 指示）。
     # 横幅は中身を実測して決める。上端は軸の上端（上余白 5 mm）にそろえ、Group と Subgroup のあいだは 1 行ぶん空ける。
     fig_h = MARGIN_B + PLOT_H_MM + MARGIN_T
@@ -325,13 +453,14 @@ def save_legend(path, G, markers: dict | None = None, present_subs: list | None 
         return right_mm, y_mm - line_mm
 
     # 高さに収まらないときは列を増やす（高さ 81 mm は変えず、横に広げる。260925 決定・案 B）
-    for ncol in range(1, max(len(h) for _, h in rows) + 1):   # 列数に上限は設けない（群が多いほど横に伸びる。260925 指示）
+    for ncol in range(1, max(len(h) for _, h, _ in rows) + 1):   # 列数に上限は設けない（群が多いほど横に伸びる。260925 指示）
         fig = plt.figure(figsize=(400 * MM, fig_h * MM))
         legends = []
-        for title, handles in rows:
-            lg = fig.legend(handles=handles, fontsize=FS_LEGEND, frameon=False, loc="upper left", borderaxespad=0,
-                            borderpad=0, handletextpad=0.4, labelspacing=0.4, title=title, title_fontsize=FS_LEGEND,
-                            alignment="left", ncol=ncol, columnspacing=1.0)
+        for title, handles, labels in rows:
+            lg = fig.legend(handles=handles, labels=labels, fontsize=FS_LEGEND, frameon=False, loc="upper left",
+                            borderaxespad=0, borderpad=0, handletextpad=0.4, labelspacing=0.4, title=title,
+                            title_fontsize=FS_LEGEND, alignment="left", ncol=ncol, columnspacing=1.0,
+                            handler_map={tuple: HandlerTuple(ndivide=None, pad=0.4)})   # 四角と記号を並べる行 (2.0.0)
             fig.add_artist(lg)
             legends.append(lg)
         right_mm, bottom_mm = _place(400)
