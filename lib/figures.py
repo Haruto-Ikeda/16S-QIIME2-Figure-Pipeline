@@ -120,11 +120,13 @@ def step10_figures(ctx: dict) -> None:
     log.show(f"群          {'Group × Subgroup' if G.use_subgroup else 'Group_name'} {len(G.order)} 群: "
              + ", ".join(f"{x} {int(nn.get(x, 0))}" + (f" (解析 {int(na.get(x, 0))})" if na.get(x, 0) != nn.get(x, 0) else "")
                          for x in G.order))
-    log.show(f"表示        use_subgroup {str(G.use_subgroup).lower()} / show_group_subgroup {str(G.show_subgroup).lower()}"
-             f" (色 = {'サブグループ' if G.color_by_subgroup else '群'})")
+    log.show(f"表示        use_subgroup {str(G.use_subgroup).lower()} / サブグループの記号 {'あり' if G.show_subgroup else 'なし'}"
+             f" / 斜線 {'あり' if G.has_hatch else 'なし'}"
+             f" (見た目の単位 = {'群 サブグループ' if G.color_by_subgroup else '群'})")
     log.show(f"検定        {G.method}" + (f" (対照群 = {G.control})" if G.control else " (全ペア)"))
-    if G.color_note:
-        log(f"  {G.color_note}")
+    for note in (G.color_note, G.same_look_note):
+        if note:
+            log(f"  {note}")
 
     if G.no_color:                                                   # 群の色なしでは群の凡例を出さない（261013 決定）
         pass
@@ -133,7 +135,7 @@ def step10_figures(ctx: dict) -> None:
     if G.show_subgroup and not G.no_color:
         subs = [s for s in G.subgroups if s in set(G.subgroup_by_newid)]
         PS.save_legend(info / "00_legend_group-subgroup.pdf", G, PS.subgroup_markers(G.subgroups), subs, log=log)
-    log.show("凡例        " + ("なし (group_subgroup_colors: none)" if G.no_color else
+    log.show("凡例        " + ("なし (style.groups: none)" if G.no_color else
                               "00_legend_group.pdf" + ("・00_legend_group-subgroup.pdf" if G.show_subgroup else "")))
     _write_taxa_names(ctx, info)
     log.show("名前の対応  00_info/taxa_names_<階級>.csv (図の表示名 ↔ 元の SILVA 系統)")
@@ -152,8 +154,8 @@ def step10_figures(ctx: dict) -> None:
     def no_color(num: int, title: str) -> bool:
         """群の色なしで描かない図 (色だけで群を見分ける図。261013 決定)。"""
         if G.no_color:
-            log.step("10", num, total, True, title, "group_subgroup_colors: none")
-            log(f"  [注記] {title}: group_subgroup_colors: none のため描きません (色だけで群を見分ける図のため)")
+            log.step("10", num, total, True, title, "style.groups: none")
+            log(f"  [注記] {title}: style.groups: none のため描きません (色だけで群を見分ける図のため)")
             return True
         return False
 
@@ -233,7 +235,9 @@ def step10_figures(ctx: dict) -> None:
             log(f"  [注意] README.md を書けませんでした ({type(e).__name__}: {e})。図と CSV は出力済みです")
 
 
-VERSION_KEYS = ["grouping", "comparison", "stats", "plotting", "parent", "select", "upstream"]   # 図の中身を変える設定（pipeline.run は含めない）
+VERSION_KEYS = ["grouping", "style", "comparison", "stats", "plotting", "parent", "select", "upstream"]   # 図の中身を変える設定（pipeline.run は含めない）
+# grouping・style は書き方ではなく、各群に付く見た目で比べる (PC.canonical。2.0.0)。1.x の版の settings.yaml も
+# 2.0.0 の形に直してから比べるので、config を書き換えただけ (見た目が同じ) なら版は増えない
 # parent・select = 絞り込みの形 (イ) の親と選ぶ検体 (261026 決定・7-5)。通常の形ではどちらも none
 # upstream = 上流の条件（261014 決定・E1b 案 ウ）。config からではなく 01〜09 の条件と出力から作る（_upstream）
 # 261021: config の設定はすべて必須にした (書かないと 01 の前に止まる) ので、版を比べるときの既定値 (VERSION_DEFAULTS) は廃止した
@@ -258,12 +262,26 @@ def _upstream(ctx: dict) -> dict:
 
 def _settings(cfg: dict, upstream: dict | None = None) -> dict:
     st = {k: cfg[k] for k in VERSION_KEYS if k in cfg}
-    # 辞書の比較は並びを無視するので、subgroups の並び (凡例・#6・#7 の検体の並び・use_subgroup の群の並びを変える) を別に残す (261021・C8)
-    subs = (cfg.get("grouping") or {}).get("subgroups")
-    st["subgroup_order"] = list(subs) if isinstance(subs, dict) else subs
+    # 見た目は書き方でなく各群に付く見た目で比べる。辞書の比較は並びを無視するので、
+    # サブグループの並び (凡例・#6・#7 の検体の並び) は canonical の subgroup_legend_order に別に残す (261021・C8 を 2.0.0 で移した)
+    st.update(PC.canonical(PC._check_grouping(cfg), PC._check_style(cfg)))
     if upstream is not None:
         st["upstream"] = upstream
-    return st
+    return {k: st[k] for k in VERSION_KEYS if k in st}
+
+
+def _settings_2(old: dict) -> dict:
+    """1.x の版の settings.yaml (grouping に group_subgroup_colors があり、subgroup_order が別にある) を、
+    2.0.0 の形 (grouping・style) に直す。見た目が同じなら 2.0.0 の settings と一致する (版を増やさないため)。"""
+    g = (old or {}).get("grouping")
+    if not isinstance(g, dict) or "group_subgroup_colors" not in g:
+        return old
+    new = {k: v for k, v in old.items() if k not in ("grouping", "subgroup_order")}
+    try:
+        new.update(PC.canonical(*PC.legacy_to_new(g)))
+    except PC.Stop:
+        return old                                      # 直せない古い形は、そのまま (新しい版になる)
+    return {k: new[k] for k in VERSION_KEYS if k in new}
 
 
 def _upstream_diff(last: dict, cur: dict) -> str:
@@ -299,7 +317,7 @@ def resolve_version(root: Path, cfg: dict, log, upstream: dict | None = None) ->
         m = re.fullmatch(r"ver(\d+)", p.parent.parent.name)
         if m:
             try:
-                versions[int(m.group(1))] = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+                versions[int(m.group(1))] = _settings_2(yaml.safe_load(p.read_text(encoding="utf-8")) or {})
             except yaml.YAMLError as e:
                 log(f"  [エラー] {p} を読めません: {e}")
                 raise SystemExit(1)
@@ -313,8 +331,6 @@ def resolve_version(root: Path, cfg: dict, log, upstream: dict | None = None) ->
             last = versions[max(versions)]
             diff = [(_upstream_diff(last, cur) if k == "upstream" else k)
                     for k in VERSION_KEYS if (last or {}).get(k) != cur.get(k)]
-            if "grouping" not in diff and (last or {}).get("subgroup_order") != cur.get("subgroup_order"):
-                diff.append("grouping (subgroups の並び)")
             text = f"ver{n} (新しい版。最新の版 ver{max(versions)} と違う設定: {', '.join(diff)})"
         else:
             text = f"ver{n} (最初の版)"
@@ -328,7 +344,7 @@ def resolve_version(root: Path, cfg: dict, log, upstream: dict | None = None) ->
 
 
 def _shown_labels(G, order: list | None = None) -> list[str]:
-    """横軸の群名。use_subgroup: true・show_group_subgroup: true ならサブグループ名だけ (処理は色で分かる。他の図と同じ)。
+    """横軸の群名。use_subgroup: true でサブグループの記号を重ねる (style.subgroups あり) ならサブグループ名だけ (処理は色で分かる。他の図と同じ)。
     order = 並べる群 (None なら G.order)。"""
     order = list(G.order) if order is None else list(order)
     return [g.split(" ", 1)[1] for g in order] if (G.use_subgroup and G.show_subgroup) else order
@@ -474,7 +490,7 @@ def fig01_read_depth(ctx: dict, G, d: Path, n: int, total: int) -> None:
 
     _warn_labels(log, labels)
     fig, ax, xpos = PS.box_panel(labels, "Non-chimeric reads")
-    PS.dots_mean_sd(ax, data, [G.color[g] for g in G.order], hollow)
+    PS.dots_mean_sd(ax, data, [G.color[g] for g in G.order], hollow, [G.look[g] for g in G.order])
     ax.axhline(depth, color="#999999", lw=0.7, ls=(0, (4, 2)), zorder=0)   # 破線と注記は #999999（260921 指示）
     ax.axhline(floor, color="#999999", lw=0.6, ls=(0, (1, 2)), zorder=0)
 
@@ -560,7 +576,9 @@ def fig02_rarefaction(ctx: dict, G, d: Path, n: int, total: int) -> None:
             s = per[grp == g]
             m, sd = s.mean(), s.std(ddof=1)
             ax.fill_between(depths, m - sd, m + sd, color=G.color[g], alpha=0.2, lw=0)
-            ax.plot(depths, m, color=G.color[g], lw=1.2, marker="o", ms=2.5, label=lab)
+            lk = G.look[g]                              # 線の上の点は群の記号 (style.groups の marker・open。2.0.0)
+            ax.plot(depths, m, color=G.color[g], lw=1.2, marker=lk["marker"], ms=2.5 * lk["scale"] ** 0.5, label=lab,
+                    **({"markerfacecolor": PS.OPEN_FACE, "markeredgewidth": PS.OPEN_LW} if lk["open"] else {}))
             for dp in depths:
                 rows.append(dict(group=g, depth=dp, n=len(s), mean=m[dp], sd=sd[dp]))
         for sp in ("top", "right"):
@@ -635,7 +653,7 @@ def fig03_alpha(ctx: dict, G, d: Path, n: int, total: int) -> None:
             _warn_labels(log, labels)
             _log_empty(log, empty, _floor_of(ctx))
         fig, ax, xpos = PS.box_panel(labels, ylabel)
-        PS.dots_mean_sd(ax, shown_data, [G.color[g] for g in shown])
+        PS.dots_mean_sd(ax, shown_data, [G.color[g] for g in shown], looks=[G.look[g] for g in shown])
         res = GS.compare(dict(zip(order, data)), order, G.method, G.control, G.min_n)
         lo, hi, step = _ylim_for(G, res, shown_data)
         ax.set_ylim(lo, hi)
@@ -670,8 +688,8 @@ def _scatter_panel(ax, G, x, y, grp, sub, markers, present_subs) -> list[dict]:
     """散布図 1 枚ぶん (原点の線・群ごとの楕円・点)。楕円の数値を返す (CSV とログに残す)。"""
     ax.axhline(0, **PS.ORIGIN_LINE)
     ax.axvline(0, **PS.ORIGIN_LINE)
-    # 描く単位 = config の群（use_subgroup: true なら 処理×サブグループ）。色は G.color（260924 決定の 4 パターン）:
-    #   show_group_subgroup: true  → 元の群の色＋サブグループの記号 / false → use_subgroup: true ならサブグループの色・丸、false なら群の色・丸
+    # 描く単位 = config の群（use_subgroup: true なら 処理×サブグループ）。見た目は G.look (style.groups。2.0.0):
+    #   style.subgroups あり → 群の色＋サブグループの記号 / なし → 群の色＋群の記号 (書かなければ丸)
     ells = []
     for g in G.order:
         m = np.asarray(grp == g)
@@ -692,7 +710,7 @@ def _scatter_panel(ax, G, x, y, grp, sub, markers, present_subs) -> list[dict]:
                                         s=PS.SCATTER_S, zorder=2)
         else:
             m = np.asarray(grp == g)
-            ax.scatter(x[m], y[m], s=PS.SCATTER_S, color=G.color[g], lw=0.3, edgecolors="white", zorder=2)
+            PS.scatter_look(ax, x[m], y[m], G.look[g], s=PS.SCATTER_S, zorder=2)
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)
     return ells
@@ -718,7 +736,7 @@ def fig04_pcoa(ctx: dict, G, d: Path, n: int, total: int) -> None:
     """#4 PCoA PCo1×PCo2 (4 距離 × 1 枚)。散布図の規約 (260921 確定)に従う:
     軸 48 × 48 mm・縦横の縮尺をそろえ**原点を中心**にする (範囲は点だけで決め、楕円ははみ出してよい)・目盛 9 pt / 軸ラベル 10 pt・原点の線 #DDDDDD 0.5 pt・点 14・
     **群ごとに 95% データ楕円** (χ² 近似・半径 2.45 SD で一定)・上余白に指標名のタイトル・凡例は別ファイル。
-    色 = Group_name・記号 = サブグループ (show_subgroup: true)。検定は付けない。"""
+    色 = Group_name・記号 = サブグループ (config の style.subgroups を書いたとき) か群の記号 (style.groups の marker)。検定は付けない。"""
     log, out = ctx["log"], ctx["out"]
     excl = set(pd.read_csv(out / "06_rarefaction" / "excluded_samples.tsv", sep="\t", dtype=str)["newID"])
     markers = PS.subgroup_markers(G.subgroups) if G.show_subgroup else {}
@@ -983,6 +1001,7 @@ def fig06_permanova(ctx: dict, G, d: Path, n: int, total: int) -> None:
 
 LEAF_MM = 4            # 1 検体 = 4 mm（#6 検体版・#7 共通。260922 決定: 3 mm → 4 mm。群 8 mm = 検体 2 本分・記号に余裕 (260922 時点は番号も)。X01 で約 520 mm）
 BAND_MM, BAND_GAP_MM = 3.0, 0.5   # 葉の下: 群の色の帯 → サブグループの記号 → 検体名 (45°)
+BAND_EDGE_LW = 0.4                 # 斜線の帯の外枠 (白地の帯の形が分かるように。塗りの帯には外枠なし。2.0.0)
 # 葉の下の文字は検体名 (newID) を 45° (261022 決定。それまでは群の中の番号を 0°)。下の余白は広げず、長い名前は見切れてよい
 
 
@@ -990,7 +1009,7 @@ def fig07_dendrogram(ctx: dict, G, d: Path, n: int, total: int) -> None:
     """#6 デンドログラム (4 距離 × 1 枚。260921 決定)。
     UPGMA (average)で距離行列をそのまま木にする (Ward はユークリッド距離が前提なので使わない)。
     縦向き・葉は下・葉 1 つ 4 mm・縦軸は距離の目盛を出す。cophenetic 相関は出さない (決定)。
-    葉の下: 群の色の帯 → サブグループの記号 (show_subgroup: true のとき。#4 と同じ記号) → 検体名 45° (261022。見切れてよい)。
+    葉の下: 群の色の帯 → サブグループの記号 (config の style.subgroups を書いたとき。#4 と同じ記号) → 検体名 45° (261022。見切れてよい)。
     凡例は既存の 00_legend_group-subgroup.pdf を使う。"""
     from matplotlib.patches import Rectangle
     from scipy.cluster.hierarchy import dendrogram, linkage
@@ -1029,7 +1048,7 @@ def fig07_dendrogram(ctx: dict, G, d: Path, n: int, total: int) -> None:
         bx.axis("off")
         y = -BAND_GAP_MM - BAND_MM
         for i, s in enumerate(leaves):
-            bx.add_patch(Rectangle((i * LEAF_MM, y), LEAF_MM, BAND_MM, facecolor=G.color[G.label_by_newid[s]], lw=0))
+            PS.add_look_patch(bx, Rectangle((i * LEAF_MM, y), LEAF_MM, BAND_MM, **PS.patch_kw(G.look[G.label_by_newid[s]], edge_lw=BAND_EDGE_LW)))
         if markers:
             y -= 2.0
             for i, s in enumerate(leaves):
@@ -1121,7 +1140,7 @@ def fig07_dendrogram_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
         bx.axis("off")
         y = -BAND_GAP_MM - BAND_MM
         for i, g in enumerate(leaves if not G.no_color else []):     # 群の色なしでは帯を描かない（261013）
-            bx.add_patch(Rectangle((i * W, y), W, BAND_MM, facecolor=G.color[g], lw=0))
+            PS.add_look_patch(bx, Rectangle((i * W, y), W, BAND_MM, **PS.patch_kw(G.look[g], edge_lw=BAND_EDGE_LW)))
         for i, lab in enumerate(shown):
             bx.text(i * W + W / 2 + 1.0, y - 1.0, lab, fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT,
                     ha="right", va="top", rotation_mode="anchor")
@@ -1340,6 +1359,7 @@ def _top_n_or_all(ctx: dict, k: str) -> float:
 
 def _bottom_band(fig, fig_w, fig_h, ax_w, pitch, colors_per_bar, draw: bool = True):
     """軸の下余白に mm 座標の軸を重ね、群の色の帯を描く。帯の下端の y (mm) を返す。
+    colors_per_bar = 棒ごとの群の見た目 (G.look) か色。斜線のある群は白地に斜線の帯 (2.0.0)。
     draw=False (群の色なし)なら帯は描かず、位置だけ同じにする (群名・「n < 3」の位置は変えない。261013 決定)。"""
     from matplotlib.patches import Rectangle
     bx = fig.add_axes([PS.MARGIN_L / fig_w, 0, ax_w / fig_w, PS.MARGIN_B / fig_h])
@@ -1348,14 +1368,19 @@ def _bottom_band(fig, fig_w, fig_h, ax_w, pitch, colors_per_bar, draw: bool = Tr
     bx.axis("off")
     y = -BAND_GAP_MM - BAND_MM
     for i, c in enumerate(colors_per_bar if draw else []):
-        bx.add_patch(Rectangle((i * pitch, y), pitch, BAND_MM, facecolor=c, lw=0))
+        PS.add_look_patch(bx, Rectangle((i * pitch, y), pitch, BAND_MM, **PS.patch_kw(c, edge_lw=BAND_EDGE_LW)))   # 斜線の帯の外枠は内側 (大きさを変えない)
     return bx, y
 
 
 def _band_note(bx, y: float, pitch: float, j: int, color, text: str) -> None:
     """群の色の帯の中に短い文字を書く (例「n < 3」= 検定・計算から外した群。261009 決定)。
-    文字の色は帯の色の明るさで白か前景色を選ぶ。"""
-    r, g, b = matplotlib.colors.to_rgb(color)
+    文字の色は帯の色の明るさで白か前景色を選ぶ。斜線の帯 (白地) は前景色で、文字の下を白で抜く (2.0.0)。"""
+    look = color if isinstance(color, dict) else {"color": color, "hatch": 0}
+    if look.get("hatch"):
+        bx.text(j * pitch + pitch / 2, y + BAND_MM / 2, text, ha="center", va="center", fontsize=PS.FS_NOTE,
+                color=PS.GREY, bbox=dict(facecolor="white", edgecolor="none", pad=0.3))
+        return
+    r, g, b = matplotlib.colors.to_rgb(look["color"])
     tc = PS.GREY if 0.299 * r + 0.587 * g + 0.114 * b > 0.55 else "white"
     bx.text(j * pitch + pitch / 2, y + BAND_MM / 2, text, ha="center", va="center", fontsize=PS.FS_NOTE, color=tc)
 
@@ -1395,7 +1420,7 @@ def fig08_stacked_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
         ax.set_ylabel("Relative abundance (%)")
         ax.set_title(rank.capitalize(), fontsize=PS.TITLE_FS, loc="left", pad=2)
         fig_w, fig_h = fig.get_size_inches() / PS.MM
-        bx, y = _bottom_band(fig, fig_w, fig_h, W * len(order), W, [G.color[g] for g in order], not G.no_color)
+        bx, y = _bottom_band(fig, fig_w, fig_h, W * len(order), W, [G.look[g] for g in order], not G.no_color)
         shown = [g.split(" ", 1)[1] for g in order] if (G.use_subgroup and G.show_subgroup) else order
         for i, lab in enumerate(shown):
             bx.text(i * W + W / 2 + 1.0, y - 1.0, lab, fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT,
@@ -1425,7 +1450,7 @@ def fig09_stacked_sample(ctx: dict, G, d: Path, n: int, total: int) -> None:
     log = ctx["log"]
     top_n, ranks = _plot_cfg(ctx)
     markers = PS.subgroup_markers(G.subgroups) if G.show_subgroup else {}
-    subs = list(G.subgroups)
+    subs = list(G.subgroup_seq)                        # 群の中のサブグループの並び (2.0.0。plotcfg.Groups.subgroup_seq)
     srank = {x: i for i, x in enumerate(subs)}
     gidx = {g: i for i, g in enumerate(G.order)}
 
@@ -1461,7 +1486,7 @@ def fig09_stacked_sample(ctx: dict, G, d: Path, n: int, total: int) -> None:
         ax.set_ylabel("Relative abundance (%)")
         ax.set_title(rank.capitalize(), fontsize=PS.TITLE_FS, loc="left", pad=2)
         fig_w, fig_h = fig.get_size_inches() / PS.MM
-        bx, y = _bottom_band(fig, fig_w, fig_h, N * LEAF_MM, LEAF_MM, [G.color[G.label_by_newid[s]] for s in samples])
+        bx, y = _bottom_band(fig, fig_w, fig_h, N * LEAF_MM, LEAF_MM, [G.look[G.label_by_newid[s]] for s in samples])
         if markers:
             y -= 2.0
             for i, s in enumerate(samples):
@@ -1586,11 +1611,11 @@ def fig10_heatmap(ctx: dict, G, d: Path, n: int, total: int) -> None:
         skipped_cols = res["skipped"] if res else []    # 群の n は属によらない
         if skipped_cols:
             _log_skipped(log, res)
-        bx, y = _bottom_band(fig, fig_w, fig_h, ax_w, W, [G.color[g] for g in order], not G.no_color)
+        bx, y = _bottom_band(fig, fig_w, fig_h, ax_w, W, [G.look[g] for g in order], not G.no_color)
         bx.set_position([left / fig_w, 0, ax_w / fig_w, PS.MARGIN_B / fig_h])
         shown = [g.split(" ", 1)[1] for g in order] if (G.use_subgroup and G.show_subgroup) else order
         for g in skipped_cols:                         # 検定から外した群は帯の中に「n < 3」（261009 決定）
-            _band_note(bx, y, W, order.index(g), "white" if G.no_color else G.color[g], f"n < {G.min_n}")
+            _band_note(bx, y, W, order.index(g), "white" if G.no_color else G.look[g], f"n < {G.min_n}")
         for i, lab in enumerate(shown):
             bx.text(i * W + W / 2 + 1.0, y - 1.0, lab, fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT,
                     ha="right", va="top", rotation_mode="anchor")
@@ -1670,6 +1695,9 @@ def _draw_venn(path: Path, P: pd.DataFrame, G, title: str) -> None:
     ax.axis("off")
     for g, sh in zip(order, shapes):
         ax.add_patch(Ellipse(sh[0], sh[1], sh[2], angle=sh[3], facecolor=G.color[g], alpha=0.25, lw=0))
+        if G.look[g]["hatch"]:                          # 斜線の群は円の中にも斜線 (同じ色の群を見分けるため。2.0.0)
+            ax.add_patch(Ellipse(sh[0], sh[1], sh[2], angle=sh[3], fill=False, lw=0,
+                                 ec=(*matplotlib.colors.to_rgb(G.color[g]), 0.6), hatch=PS.hatch_of(G.look[g]["hatch"])))
         ax.add_patch(Ellipse(sh[0], sh[1], sh[2], angle=sh[3], fill=False, ec=G.color[g], lw=0.8))
     n = 400
     xx, yy = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n))
@@ -1713,7 +1741,13 @@ def _draw_upset(path: Path, P: pd.DataFrame, G, title: str, shown: list[str]) ->
         mx.scatter(range(R), [j] * R, s=UPSET_DOT_S, color="#DDDDDD", lw=0, zorder=1)
         if len(on) > 1:
             mx.plot([min(on), max(on)], [j, j], color=PS.GREY, lw=UPSET_LINE_LW, zorder=2)
-        mx.scatter(on, [j] * len(on), s=UPSET_DOT_S, c=[G.color[order[i]] for i in on], lw=0, zorder=3)
+        for i in on:                                   # 群の記号 (style.groups の marker・open。書かなければ丸 = 1.x と同じ。2.0.0)
+            lk = G.look[order[i]]
+            if lk["open"]:
+                mx.scatter([i], [j], s=UPSET_DOT_S, marker=lk["marker"], facecolors=PS.OPEN_FACE, edgecolors=lk["color"],
+                           linewidths=PS.OPEN_LW, zorder=3)
+            else:
+                mx.scatter([i], [j], s=UPSET_DOT_S, marker=lk["marker"], color=lk["color"], lw=0, zorder=3)
     mx.set_yticks([])
     mx.set_xticks(range(R))
     mx.set_xticklabels(shown, rotation=PS.XLABEL_ROT, ha="right", rotation_mode="anchor", fontsize=PS.XLABEL_FS)
@@ -1750,7 +1784,7 @@ def fig11_venn_upset(ctx: dict, G, d: Path, n: int, total: int) -> None:
         shown = [g.split(" ", 1)[1] for g in order] if (G.use_subgroup and G.show_subgroup) else order
         title = rank.capitalize()
         if G.no_color:                                  # 群の色なしではベン図を描かない（円の色だけで群を見分けるため。261013）
-            log(f"  [注記] {rank}: group_subgroup_colors: none のため、ベン図は描きません (UpSet は描きます)")
+            log(f"  [注記] {rank}: style.groups: none のため、ベン図は描きません (UpSet は描きます)")
         elif 2 <= len(order) <= max(VENN_SHAPES):
             _draw_venn(_fig_dir(d, "09") / f"09_venn_{rank}.pdf", P, G, title)
         else:
@@ -1832,12 +1866,14 @@ def fig12_taxon_bar(ctx: dict, G, d: Path, n: int, total: int) -> None:
             means = np.array([v.mean() if len(v) else np.nan for v in data])
             sds = np.array([v.std(ddof=1) if len(v) > 1 else np.nan for v in data])   # n < 2 は SD を出さない (261020・F011・F259。#1・#3 と同じ)
             # 前後は 棒（一番後ろ）→ 点 → エラーバー（一番前）。棒は群の色を薄く、点は群の色（260924 決定・案 A）
-            ax.bar(x, means, BAR_FRAC, color=[(*matplotlib.colors.to_rgb(G.color[g]), BAR_ALPHA) for g in order],
-                   lw=0, zorder=1)
+            # 斜線のある群は白地に群の色 (60%) の斜線 (2.0.0・261201 本人決定: 線も塗りと同じ濃さ)
+            for i, g in enumerate(order):
+                for p in ax.bar(x[i], means[i], BAR_FRAC, zorder=1, **PS.patch_kw(G.look[g], BAR_ALPHA)):
+                    PS.inner_edge(p)                    # 斜線の棒の外枠は内側 (棒の高さ = 平均のまま)
             rng = np.random.default_rng(PS.JITTER_SEED)
             for i, v in enumerate(data):
-                ax.scatter(x[i] + rng.uniform(-PS.DOT_JITTER, PS.DOT_JITTER, len(v)), v, s=PS.DOT_S,
-                           color=G.color[order[i]], lw=0.3, edgecolors="white", zorder=2)
+                PS.scatter_look(ax, x[i] + rng.uniform(-PS.DOT_JITTER, PS.DOT_JITTER, len(v)), v, G.look[order[i]],
+                                s=PS.DOT_S, zorder=2)
             ok = np.isfinite(sds)
             ax.errorbar(x[ok], means[ok], yerr=sds[ok], fmt="none", ecolor=PS.GREY, elinewidth=PS.MEAN_LW,
                         capsize=2, capthick=PS.MEAN_LW, zorder=3)
@@ -2048,11 +2084,11 @@ def _ancom_draw(G, d: Path, name: str, rank: str, res, comps: list, small: dict,
     for sp in ax.spines.values():
         sp.set_visible(False)
     ax.set_title(rank.capitalize(), fontsize=PS.TITLE_FS, loc="left", pad=2)
-    bx, y = _bottom_band(fig, fig_w, fig_h, ax_w, W, [G.color[g] for g in cols], not G.no_color)
+    bx, y = _bottom_band(fig, fig_w, fig_h, ax_w, W, [G.look[g] for g in cols], not G.no_color)
     bx.set_position([left / fig_w, 0, ax_w / fig_w, PS.MARGIN_B / fig_h])
     for jj, g in enumerate(cols):
         if g in small:
-            _band_note(bx, y, W, jj, "white" if G.no_color else G.color[g], f"n < {G.min_n}")
+            _band_note(bx, y, W, jj, "white" if G.no_color else G.look[g], f"n < {G.min_n}")
     shown = [g.split(" ", 1)[1] for g in cols] if (G.use_subgroup and G.show_subgroup) else cols
     for j, lab in enumerate(shown):
         bx.text(j * W + W / 2 + 1.0, y - 1.0, lab, fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT,

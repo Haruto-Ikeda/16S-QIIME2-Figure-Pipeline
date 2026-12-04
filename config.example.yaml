@@ -66,20 +66,27 @@ taxonomy:
 # 図の一覧と読み方: MANUAL.md の「6. 出力」
 # ※ 図が読む設定だけを書く
 
-# --- 群構成 ---
+# --- 群構成 (統計に効く設定だけ。見た目は下の style) ---
 grouping:
-  use_subgroup: false             # true: 群そのものを 処理×サブグループ にする (統計まで変わる。そのときは subgroups も必要)
-  show_group_subgroup: true       # true: 元の群の色＋サブグループの記号 / false: 色だけ (use_subgroup: true ならサブグループごとの色)。統計値には影響しない
   group_order: [<群1>, <群2>, <群3>, <群4>]   # 図の群の並び。データにある群はすべて書く (無い群・余分な群があれば停止)
   #   false と書くと、検体の ID の順 (P → N。CSV の No. の順) で最初に出てきた順に並べる
-  group_subgroup_colors:           # 色: 全部を個別に書く (辞書) か配色名 (Tol の muted・bright・vibrant・light・high_contrast・medium_contrast・pale・dark・discrete_rainbow・smooth_rainbow) か none (色なし: 全群 #222222。#2・#4・#6 検体ごと・#7 検体ごと・#9 ベン図と凡例は描かない)。書かないとエラー。use_subgroup: true・show_group_subgroup: false ならサブグループ (「処理 サブグループ」) ごと、それ以外は群ごと
-    <群1>: "#228833"              # Tol dark: green
-    <群2>: "#4477BB"              # Tol dark: blue
-    <群3>: "#CC4466"              # Tol dark: red
-    <群4>: "#775500"              # Tol dark: brown
-  subgroups:                      # サブグループ (Subgroup_name)。16S のメタデータの綴りで書く (空白・& は使えない)。定義順が図の順序。必須: 使わないときは none (use_subgroup・show_group_subgroup が false なら辞書を書いておいてもよい)
-    <サブグループ1>: {marker: auto, open: false, scale: 1}   # 3 つとも必須。marker = 記号 (例 "o") か auto (自動) / open = 白抜きか (true / false) / scale = 大きさの倍率 (正の数)
-  subgroup_open_note: none        # 白抜きの意味 (凡例に出す)。必須: 白抜きを使わないときは none
+  use_subgroup: false             # true: 群そのものを 処理×サブグループ にする (統計まで変わる。そのときは subgroup_order も必要)
+  subgroup_order: none            # use_subgroup: true のときだけ、サブグループ (Subgroup_name) の並びのリスト。false なら none
+
+# --- 見た目 (色・斜線・記号。統計には効かない。書いたものは必ず使い、データに無い名前・使わない記録があれば停止) ---
+style:
+  groups:                         # 群ごとに 1 行。color (#RRGGBB) だけ必須。同じ色を違う群に書いてよい
+    <群1>: {color: "#228833"}     # Tol dark: green
+    <群2>: {color: "#4477BB"}     # Tol dark: blue
+    <群3>: {color: "#CC4466", hatch: 10}             # hatch = 棒と色の帯の斜線の本数 (少ないほど荒い。書かなければ塗り)
+    <群4>: {color: "#775500", marker: s, open: true}  # marker・open・scale = 点の記号 (例 o・s・^・D)・白抜きか・大きさの倍率 (書かなければ 丸・塗り・1)
+  #   配色名 (Tol の muted・bright・vibrant・light・high_contrast・medium_contrast・pale・dark・discrete_rainbow・smooth_rainbow) を書くと、群の並び順に色だけ付ける
+  #   none と書くと色なし (全群 #222222。#2・#4・#6 検体ごと・#7 検体ごと・#9 ベン図と凡例は描かない)
+  #   use_subgroup: true なら「群 サブグループ」の名前でも書ける (その組だけ別の見た目。無い組は群の行を受け継ぐ)
+  subgroups: none                 # サブグループの記号を点に重ねるときだけ、サブグループごとに 1 行 (書けば必ず表示する)。使わないときは none
+  #   例 <サブグループ1>: {marker: o}・<サブグループ2>: {marker: s, open: true}。marker・open・scale を書ける (どれも省ける。marker を省くと自動)
+  #   書いたときは style.groups に marker・open・scale を書けない (記号はどちらか一方で決める)
+  open_note: "<白抜きの意味>"     # 白抜き (open: true) を使うときは意味の文 (凡例に出す)。使わないときは none
 
 # --- 比較の基準 (#8 の星・#11 ANCOM-BC・stats.method: dunnett) ---
 comparison:

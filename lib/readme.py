@@ -117,7 +117,7 @@ def _values(ctx: dict, G, d: Path) -> dict:
     plot = cfg["plotting"]
     if G.use_subgroup:
         unit = "群 × サブグループ (Group_name と Subgroup_name の組)"
-        color = "サブグループ (群 × サブグループの組) ごと" if G.color_by_subgroup else "もとの群 (Group_name)"
+        color = "群 × サブグループの組ごと" if G.color_by_subgroup else "もとの群 (Group_name)"
     else:
         unit, color = "群 (Group_name)", "群"
     if G.no_color:
@@ -153,7 +153,9 @@ def _values(ctx: dict, G, d: Path) -> dict:
         "comps": comps,
         "ancombc_method": ancom_method,
         "pcoa_color": color,
-        "pcoa_marker": "サブグループ" if G.show_subgroup else "すべて丸 (サブグループを記号で分けない設定)",
+        "pcoa_marker": ("サブグループ" if G.show_subgroup else
+                        "群ごとの記号 (config の style.groups)" if G.has_group_marker else
+                        "すべて丸 (記号で分けない設定)"),
         "nperm": f"{FG.NPERM:,}",
         "perm_seed": FG.PERM_SEED,
         "venn": f"{'あり' if has_venn else 'なし'} ({n_groups} 群)",
