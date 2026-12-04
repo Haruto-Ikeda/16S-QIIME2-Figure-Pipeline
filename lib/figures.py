@@ -381,12 +381,87 @@ def _log_empty(log, empty: list[str], floor: int) -> None:
         log(f"  [注記] 全検体が下限 {floor:,} リード未満のため、群を残して「< {floor:,} reads」と書きました: " + ", ".join(empty))
 
 
-def _warn_labels(log, labels: list[str]) -> None:
-    """45° の群名が下余白 20 mm に収まらない可能性があれば警告する (260921 指示。図は見切れうる)。"""
-    over = PS.labels_overflow(labels)
-    if over:
-        log(f"  [注意] 群名が長く、下余白 {PS.MARGIN_B} mm で見切れている可能性があります (群名を短くしてください): "
-            + ", ".join(f"{s} (約 {h:.1f} mm)" for s, h in over))
+def _warn_clipped(log, fig, texts, where: dict | None = None, verb: str = "見切れています") -> None:
+    """群名が紙の下か左から出ていれば [注意] を出す (260921 指示。261204 決定: 描いた図の位置で判定する。
+    それまでは群名の長さに隙間の推定値を足して判定しており、#5 では約 1.2 mm 厳しすぎた)。
+    括弧の数値 = その群名を収めるのに要る余白。where ({"下": "#5 の", …})・verb は 01 の直後の見込み (predict_clipping) のときだけ使う。"""
+    for side, items in PS.clipped_labels(fig, texts).items():
+        items = list(dict.fromkeys(items))             # 同じ名前が並ぶとき (サブグループ名だけの群名) は 1 回だけ
+        if items:
+            m = PS.MARGIN_B if side == "下" else PS.MARGIN_L
+            log(f"  [注意] 群名が長く、{(where or {}).get(side, '')}{side}余白 {m} mm で{verb} (群名を短くしてください): "
+                + ", ".join(f"{s} (約 {h:.1f} mm)" for s, h in items))
+
+
+def _band_labels(bx, y: float, pitch: float, labels: list[str]) -> list:
+    """色の帯の下に群名を 45° で書く (#6 群平均・#7・#8・#11 で共通。261204 にまとめた)。書いた文字を返す。"""
+    return [bx.text(i * pitch + pitch / 2 + 1.0, y - 1.0, lab, fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT,
+                    ha="right", va="top", rotation_mode="anchor") for i, lab in enumerate(labels)]
+
+
+def _matrix_frame(Mg: int):
+    """#5 行列の図と軸 ((群数 − 1) × (群数 − 1) のマス。座標は mm。261204 に #5 から切り出した)。
+    返り値: (fig, ax, fig_w, fig_h, step_mm, grid)"""
+    step_mm = CELL_MM + CELL_GAP_MM
+    grid = CELL_MM * Mg + CELL_GAP_MM * (Mg - 1)
+    # カラーバーは一番上のマスの右隣（1 マス分）。2 群（マス 1 つ）のときは右隣がマスの外なので図を広げる（260921）
+    extra_w = step_mm if Mg == 1 else 0.0
+    fig_w = PS.MARGIN_L + grid + extra_w + PS.MARGIN_R
+    fig_h = PS.MARGIN_B + grid + PS.MARGIN_T
+    fig = matplotlib.pyplot.figure(figsize=(fig_w * PS.MM, fig_h * PS.MM))
+    ax = fig.add_axes([PS.MARGIN_L / fig_w, PS.MARGIN_B / fig_h, grid / fig_w, grid / fig_h])
+    return fig, ax, fig_w, fig_h, step_mm, grid
+
+
+def _matrix_labels(ax, order: list[str], centers: list[float]) -> list:
+    """#5 行列の群名 (下 = 列 = 最後の群を除く・左 = 行 = 最初の群を除く。どちらも 45°・目盛の線は描かない)。
+    261204 にまとめた。書いた文字 (下と左) を返す。"""
+    ax.set_xticks(centers)
+    bottom = ax.set_xticklabels(order[:-1], fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT, ha="right",
+                                rotation_mode="anchor")
+    ax.set_yticks(centers)
+    left = ax.set_yticklabels(order[1:], fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT, ha="right", va="center",
+                              rotation_mode="anchor")
+    ax.tick_params(length=0)
+    return list(bottom) + list(left)
+
+
+def predict_clipping(cfg: dict, out: Path, log) -> None:
+    """01 の直後に、群名が図で見切れる見込みを知らせる (261204 決定。数時間の計算のあとで初めて分かるのを避けるため)。
+    作図と同じ群名の書き方 (PS.group_xticklabels・_band_labels・_matrix_labels) で試しの図を組み、
+    同じ判定 (PS.clipped_labels) で測る。図には残さない。
+    群の設定に誤りがあれば何も出さずに戻る (止めるのは今までどおり 10。261204 本人決定)。
+    色の帯の図の左は #7 の位置で測る (#8・#11 は軸がもっと右にあり、#6 群平均は木の順に並ぶので、左は #7 と違う)。"""
+    try:
+        G = PC.Groups(cfg, PC.load_samples(out))
+    except PC.Stop:
+        return
+    plt = matplotlib.pyplot
+    shown, order = _shown_labels(G), list(G.order)
+    # 目盛ありの横軸 (#1・#3・#9 UpSet・#10。#1・#3 と同じ目盛の長さ・同じ横軸の範囲)
+    fig, ax = PS.group_axes(len(shown))
+    texts = PS.group_xticklabels(ax, shown)
+    ax.set_xlim(-0.5, len(shown) - 0.5)            # 範囲を書かないと、一番左の群が軸の端に寄って左を 4 mm 厳しく測る (261204 の試験で確認)
+    ax.tick_params(axis="x", length=plt.rcParams["ytick.major.size"], width=plt.rcParams["axes.linewidth"])
+    _warn_clipped(log, fig, texts, {"下": "#1・#3・#9・#10 の", "左": "#1・#3・#9・#10 の"}, "見切れる見込みです")
+    plt.close(fig)
+    # 色の帯の下 (#6 群平均・#7・#8・#11)
+    W = PS.MM_PER_GROUP
+    fig, ax = PS.group_axes(len(shown))
+    fig_w, fig_h = fig.get_size_inches() / PS.MM
+    bx, y = _bottom_band(fig, fig_w, fig_h, W * len(shown), W, [], False)
+    _warn_clipped(log, fig, _band_labels(bx, y, W, shown), {"下": "#6・#7・#8・#11 の", "左": "#7 の"}, "見切れる見込みです")
+    plt.close(fig)
+    # #5 行列 (群名は G.order のまま。下 = 列・左 = 行)
+    if len(order) >= 2:
+        Mg = len(order) - 1
+        fig, ax, _w, _h, step_mm, grid = _matrix_frame(Mg)
+        ax.set_xlim(0, grid)
+        ax.set_ylim(grid, 0)
+        ax.set_aspect("equal")
+        texts = _matrix_labels(ax, order, [k * step_mm + CELL_MM / 2 for k in range(Mg)])
+        _warn_clipped(log, fig, texts, {"下": "#5 の", "左": "#5 の"}, "見切れる見込みです")
+        plt.close(fig)
 
 
 FIG_DIRS = {"01": "01_read-depth", "02": "02_rarefaction", "03": "03_alpha", "04": "04_pcoa",
@@ -488,7 +563,6 @@ def fig01_read_depth(ctx: dict, G, d: Path, n: int, total: int) -> None:
     hollow = [t.loc[t.group == g, "excluded"].to_numpy() for g in G.order]
     labels = _shown_labels(G)                     # 群名に n 数は併記しない（260917 指示・全図共通。n は values.csv とログに残す）
 
-    _warn_labels(log, labels)
     fig, ax, xpos = PS.box_panel(labels, "Non-chimeric reads")
     PS.dots_mean_sd(ax, data, [G.color[g] for g in G.order], hollow, [G.look[g] for g in G.order])
     ax.axhline(depth, color="#999999", lw=0.7, ls=(0, (4, 2)), zorder=0)   # 破線と注記は #999999（260921 指示）
@@ -504,6 +578,7 @@ def fig01_read_depth(ctx: dict, G, d: Path, n: int, total: int) -> None:
     # 注記は depth だけ、破線の下・左端に書く（260921 指示。floor の数値は書かない＝点線だけ残す）
     ax.annotate(f"depth {depth:,}", xy=(-0.45, depth), xytext=(0, -2.5), textcoords="offset points",
                 fontsize=PS.FS_NOTE, va="top", ha="left", color="#999999")   # 破線から 2.5 pt 下げる（260921 指示）
+    _warn_clipped(log, fig, ax.get_xticklabels())
     fig.savefig(_fig_dir(d, name) / f"{name}.pdf")
     matplotlib.pyplot.close(fig)
 
@@ -650,7 +725,6 @@ def fig03_alpha(ctx: dict, G, d: Path, n: int, total: int) -> None:
         labels = _shown_labels(G, shown)          # 群名に n 数は併記しない（260917 指示・全図共通）
 
         if k == 1:
-            _warn_labels(log, labels)
             _log_empty(log, empty, _floor_of(ctx))
         fig, ax, xpos = PS.box_panel(labels, ylabel)
         PS.dots_mean_sd(ax, shown_data, [G.color[g] for g in shown], looks=[G.look[g] for g in shown])
@@ -662,6 +736,8 @@ def fig03_alpha(ctx: dict, G, d: Path, n: int, total: int) -> None:
         PS.keep_brackets(ax)                         # 伸ばした軸でも、ブラケットは描いたときの見た目のまま (261020・F122)
         for g in empty:                               # 軸の下端から縦書き
             _floor_note(ax, shown.index(g), _floor_of(ctx))
+        if k == 1:                                    # 群名は 4 枚とも同じなので 1 回だけ
+            _warn_clipped(log, fig, ax.get_xticklabels())
         fig.savefig(_fig_dir(d, name) / f"{name}.pdf")
         matplotlib.pyplot.close(fig)
 
@@ -930,14 +1006,7 @@ def fig06_permanova(ctx: dict, G, d: Path, n: int, total: int) -> None:
 
         # ---- 図: (群数 − 1) × (群数 − 1) の三角形。群名は左（行）と下（列）、どちらも 45° ----
         # 座標は mm（1 マス CELL_MM・マスのあいだ CELL_GAP_MM。交差形式の PCoA #4 と同じ並べ方）
-        step_mm = CELL_MM + CELL_GAP_MM
-        grid = CELL_MM * Mg + CELL_GAP_MM * (Mg - 1)
-        # カラーバーは一番上のマスの右隣（1 マス分）。2 群（マス 1 つ）のときは右隣がマスの外なので図を広げる（260921）
-        extra_w = step_mm if Mg == 1 else 0.0
-        fig_w = PS.MARGIN_L + grid + extra_w + PS.MARGIN_R
-        fig_h = PS.MARGIN_B + grid + PS.MARGIN_T
-        fig = matplotlib.pyplot.figure(figsize=(fig_w * PS.MM, fig_h * PS.MM))
-        ax = fig.add_axes([PS.MARGIN_L / fig_w, PS.MARGIN_B / fig_h, grid / fig_w, grid / fig_h])
+        fig, ax, fig_w, fig_h, step_mm, grid = _matrix_frame(Mg)
         for _, r in T.iterrows():
             c, rr = idx[r.groupA], idx[r.groupB] - 1          # 列 = 前の群・行 = 後の群
             if np.isnan(r.R2):                          # n < min_n の群を含む組: 欠損の灰色（規約 #DDDDDD）に「n < 3」
@@ -956,18 +1025,7 @@ def fig06_permanova(ctx: dict, G, d: Path, n: int, total: int) -> None:
         for sp in ax.spines.values():
             sp.set_visible(False)
         centers = [k * step_mm + CELL_MM / 2 for k in range(Mg)]
-        ax.set_xticks(centers)
-        ax.set_xticklabels(order[:-1], fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT, ha="right",
-                           rotation_mode="anchor")
-        ax.set_yticks(centers)
-        ax.set_yticklabels(order[1:], fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT, ha="right", va="center",
-                           rotation_mode="anchor")
-        ax.tick_params(length=0)
-        _warn_labels(log, list(order[:-1]))
-        over = [(g, h) for g in order[1:] if (h := PS.rotated_label_mm(g) + 1.5) > PS.MARGIN_L]
-        if over:
-            log("  [注意] 左の群名が長く、左余白 15 mm で見切れている可能性があります (群名を短くしてください): "
-                + ", ".join(f"{g} (約 {h:.1f} mm)" for g, h in over))
+        _warn_clipped(log, fig, _matrix_labels(ax, order, centers))
         ax.set_title(title, fontsize=PS.TITLE_FS, loc="left", pad=2)
         # カラーバーは一番上のマスの右隣に、横向き・1 マス分の幅で置く（縦はそのマスの中央。260921 決定）
         cb_w = CELL_MM
@@ -1141,13 +1199,7 @@ def fig07_dendrogram_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
         y = -BAND_GAP_MM - BAND_MM
         for i, g in enumerate(leaves if not G.no_color else []):     # 群の色なしでは帯を描かない（261013）
             PS.add_look_patch(bx, Rectangle((i * W, y), W, BAND_MM, **PS.patch_kw(G.look[g], edge_lw=BAND_EDGE_LW)))
-        for i, lab in enumerate(shown):
-            bx.text(i * W + W / 2 + 1.0, y - 1.0, lab, fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT,
-                    ha="right", va="top", rotation_mode="anchor")
-        over = [(x, h) for x in shown if (h := PS.rotated_label_mm(x) + BAND_GAP_MM + BAND_MM + 1.0) > PS.MARGIN_B]
-        if over:
-            log(f"  [注意] 群名が長く、下余白 {PS.MARGIN_B} mm で見切れている可能性があります (群名を短くしてください): "
-                + ", ".join(f"{x} (約 {h:.1f} mm)" for x, h in over))
+        _warn_clipped(log, fig, _band_labels(bx, y, W, shown))
         fig.savefig(_fig_dir(d, name) / f"{name}.pdf")
         matplotlib.pyplot.close(fig)
 
@@ -1422,13 +1474,7 @@ def fig08_stacked_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
         fig_w, fig_h = fig.get_size_inches() / PS.MM
         bx, y = _bottom_band(fig, fig_w, fig_h, W * len(order), W, [G.look[g] for g in order], not G.no_color)
         shown = [g.split(" ", 1)[1] for g in order] if (G.use_subgroup and G.show_subgroup) else order
-        for i, lab in enumerate(shown):
-            bx.text(i * W + W / 2 + 1.0, y - 1.0, lab, fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT,
-                    ha="right", va="top", rotation_mode="anchor")
-        over = [(x, h) for x in shown if (h := PS.rotated_label_mm(x) + BAND_GAP_MM + BAND_MM + 1.0) > PS.MARGIN_B]
-        if over:                                           # 名前が下余白に収まらないとき（260924 指示）
-            log(f"  [注意] 群名が長く、下余白 {PS.MARGIN_B} mm で見切れている可能性があります (群名を短くしてください): "
-                + ", ".join(f"{x} (約 {h:.1f} mm)" for x, h in over))
+        _warn_clipped(log, fig, _band_labels(bx, y, W, shown))   # 名前が余白に収まらないとき（260924 指示）
         fig.savefig(_fig_dir(d, name) / f"{name}.pdf")
         matplotlib.pyplot.close(fig)
         _taxa_legend(_fig_dir(d, name) / f"{name}_legend.pdf", top + ["Others"], colors, log)
@@ -1616,13 +1662,7 @@ def fig10_heatmap(ctx: dict, G, d: Path, n: int, total: int) -> None:
         shown = [g.split(" ", 1)[1] for g in order] if (G.use_subgroup and G.show_subgroup) else order
         for g in skipped_cols:                         # 検定から外した群は帯の中に「n < 3」（261009 決定）
             _band_note(bx, y, W, order.index(g), "white" if G.no_color else G.look[g], f"n < {G.min_n}")
-        for i, lab in enumerate(shown):
-            bx.text(i * W + W / 2 + 1.0, y - 1.0, lab, fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT,
-                    ha="right", va="top", rotation_mode="anchor")
-        over = [(x, h) for x in shown if (h := PS.rotated_label_mm(x) + BAND_GAP_MM + BAND_MM + 1.0) > PS.MARGIN_B]
-        if over:                                           # 名前が下余白に収まらないとき（260924 指示）
-            log(f"  [注意] 群名が長く、下余白 {PS.MARGIN_B} mm で見切れている可能性があります (群名を短くしてください): "
-                + ", ".join(f"{x} (約 {h:.1f} mm)" for x, h in over))
+        _warn_clipped(log, fig, _band_labels(bx, y, W, shown))   # 名前が余白に収まらないとき（260924 指示）
         cb_len = min(PS.PLOT_H_MM, ax_h)          # 長さは軸高 48 mm に固定・上端を行列の上端にそろえる（規約 260929。低い行列ではその高さ）
         ext = cb_len * 0.05                           # 下端の三角 (既定の長さ = 本体の 5%) は本体の下に足す。本体は 48 mm で行列の上下の端にそろえる (261019 決定・案 b)
         cax = fig.add_axes([PS.MARGIN_L / fig_w, (PS.MARGIN_B + ax_h - cb_len - ext) / fig_h, cb_w / fig_w, (cb_len + ext) / fig_h])
@@ -1719,7 +1759,7 @@ def _draw_venn(path: Path, P: pd.DataFrame, G, title: str) -> None:
     matplotlib.pyplot.close(fig)
 
 
-def _draw_upset(path: Path, P: pd.DataFrame, G, title: str, shown: list[str]) -> list[tuple]:
+def _draw_upset(path: Path, P: pd.DataFrame, G, title: str, shown: list[str], log) -> list[tuple]:
     """UpSet (260923 決定): 左 = 点の行列 (列 = 群・行 = 重なり・格子 8 × 8 mm)、右 = 重なりごとの数の横棒 (長さ 46 mm)。
     行列の下に横軸を置き、群の位置に目盛・その下に群名 45° (群の図と同じ)。棒には縦軸の線を入れる。
     点 = 面積 60・つなぐ線 = 1.2 pt (9 パターンを見比べて決定)。重なりは数の多い順にすべて出す。"""
@@ -1749,8 +1789,7 @@ def _draw_upset(path: Path, P: pd.DataFrame, G, title: str, shown: list[str]) ->
             else:
                 mx.scatter([i], [j], s=UPSET_DOT_S, marker=lk["marker"], color=lk["color"], lw=0, zorder=3)
     mx.set_yticks([])
-    mx.set_xticks(range(R))
-    mx.set_xticklabels(shown, rotation=PS.XLABEL_ROT, ha="right", rotation_mode="anchor", fontsize=PS.XLABEL_FS)
+    PS.group_xticklabels(mx, shown)
     for sp in ("top", "right", "left"):
         mx.spines[sp].set_visible(False)
     mx.set_title(title, fontsize=PS.TITLE_FS, loc="left", pad=2)
@@ -1764,6 +1803,7 @@ def _draw_upset(path: Path, P: pd.DataFrame, G, title: str, shown: list[str]) ->
     for sp in ("top", "right"):
         bx.spines[sp].set_visible(False)
     bx.set_xlabel("Taxa")
+    _warn_clipped(log, fig, mx.get_xticklabels())         # UpSet の群名が余白に収まらないとき（260925 指示）
     fig.savefig(path)
     matplotlib.pyplot.close(fig)
     return [(cb, int(counts[cb])) for cb in combos]
@@ -1790,11 +1830,10 @@ def fig11_venn_upset(ctx: dict, G, d: Path, n: int, total: int) -> None:
         else:
             log(f"  [注記] ベン図は 2〜{max(VENN_SHAPES)} 群のときだけ描くため、描きません ({len(order)} 群)")
         if P.any(axis=1).any():
-            combos = _draw_upset(_fig_dir(d, "09") / f"09_upset_{rank}.pdf", P, G, title, shown)
+            combos = _draw_upset(_fig_dir(d, "09") / f"09_upset_{rank}.pdf", P, G, title, shown, log)
         else:                                          # どの群の全検体にもいる属が無い (261019・F217)
             combos = []
             log(f"  [注記] {rank}: どの群の全検体にもいるタクソンが無いため、UpSet は描きません")
-        _warn_labels(log, shown)                           # UpSet の群名が下余白に収まらないとき（260925 指示）
         cd = _csv_dir(d, f"09_venn-upset_{rank}")
         key = P.apply(lambda r: tuple(r.to_numpy()), axis=1)
         rows = [dict(groups=" & ".join(g for g, b in zip(order, cb) if b), n_taxa=c,
@@ -1853,7 +1892,6 @@ def fig12_taxon_bar(ctx: dict, G, d: Path, n: int, total: int) -> None:
             log(f"  [注記] {rank}: 残った検体ですべて 0 の属 {len(zero)} 個は描きませんでした (stats.csv には not_tested・全検体で 0 と書きます)")
         empty = _empty_groups(G, grp)                    # 全検体が除外された群 (n = 0)。検定と CSV には入れないが、図では列を残して「< 10,000 reads」(261125 決定)
         shown_order = list(G.order)                      # 図に並べる群 (n = 0 の群も含む)。order = 検体の残った群 (検定・CSV)
-        _warn_labels(log, _shown_labels(G, shown_order))   # 階級ごとに 1 回（260925 指示）
         _log_empty(log, empty, _floor_of(ctx))
         sub = _csv_dir(d, name)                          # CSV は他の図と同じ「taxon-bar」
         pdfs = _fig_dir(d, name)                        # PDF（X01 で 1,027 枚）は 10_taxon-bar/ の直下
@@ -1887,9 +1925,9 @@ def fig12_taxon_bar(ctx: dict, G, d: Path, n: int, total: int) -> None:
             for g in empty:                            # 軸の下端から縦書き (枠は描かない: 上限まで達した棒に見えるため。261125 決定)
                 _floor_note(ax, shown_order.index(g), _floor_of(ctx))
             ax.set_xlim(-0.5, len(shown_order) - 0.5)
-            ax.set_xticks(range(len(shown_order)))
-            ax.set_xticklabels(_shown_labels(G, shown_order), rotation=PS.XLABEL_ROT, ha="right", rotation_mode="anchor",
-                               fontsize=PS.XLABEL_FS)
+            labels = PS.group_xticklabels(ax, _shown_labels(G, shown_order))
+            if t == taxa[0]:                           # 群名はどの図も同じなので、階級ごとに 1 回（260925 指示）
+                _warn_clipped(log, fig, labels)
             ax.set_ylabel("Relative abundance (%)")
             title = PS.wrap_title(t, PS.group_title_mm(len(shown_order)))   # 軸 + 右余白の幅で折り返す (1〜3 群は 30 mm。261125)
             if title.count("\n") >= TITLE_MAX_LINES:     # 上余白 13 mm に入るのは 3 行まで (261021・F4)
@@ -2090,13 +2128,7 @@ def _ancom_draw(G, d: Path, name: str, rank: str, res, comps: list, small: dict,
         if g in small:
             _band_note(bx, y, W, jj, "white" if G.no_color else G.look[g], f"n < {G.min_n}")
     shown = [g.split(" ", 1)[1] for g in cols] if (G.use_subgroup and G.show_subgroup) else cols
-    for j, lab in enumerate(shown):
-        bx.text(j * W + W / 2 + 1.0, y - 1.0, lab, fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT,
-                ha="right", va="top", rotation_mode="anchor")
-    over = [(x, h) for x in shown if (h := PS.rotated_label_mm(x) + BAND_GAP_MM + BAND_MM + 1.0) > PS.MARGIN_B]
-    if over:
-        log(f"  [注意] 群名が長く、下余白 {PS.MARGIN_B} mm で見切れている可能性があります (群名を短くしてください): "
-            + ", ".join(f"{x} (約 {h:.1f} mm)" for x, h in over))
+    _warn_clipped(log, fig, _band_labels(bx, y, W, shown))
     cb_len = min(PS.PLOT_H_MM, ax_h)          # #8・#11 と同じ: 長さ 48 mm・上端を行列の上端にそろえる
     for x0, norm, cmap, label, ticks in ((PS.MARGIN_L, norm_ab, cmap_ab, "Relative abundance (%)",
                                           range(HEAT_VMIN, HEAT_VMAX + 1)),
