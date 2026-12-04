@@ -212,9 +212,36 @@ def rotated_label_mm(s: str, fs: float = XLABEL_FS, rot: float = XLABEL_ROT) -> 
 
 
 def labels_overflow(labels: list[str]) -> list[tuple[str, float]]:
-    """下余白 (20 mm)に収まらない可能性のある群名を返す (目盛の長さ＋目盛と文字の隙間を含めて判定)。"""
+    """下余白 (20 mm)に収まらない可能性のある群名を返す (目盛の長さ＋目盛と文字の隙間を含めて判定)。
+    16S パイプラインの図は clipped_labels (描いた位置で判定) に替えた (261204)。これは Scripts/figure/plot_16s_taxon.py が使う。"""
     gap_mm = (plt.rcParams["xtick.major.size"] + plt.rcParams["xtick.major.pad"]) / 72 * 25.4
     return [(s, h) for s in labels if (h := rotated_label_mm(s) + gap_mm) > MARGIN_B]
+
+
+def clipped_labels(fig, texts) -> dict[str, list[tuple[str, float]]]:
+    """描いた図で、文字の箱が紙の下か左から出ているものを返す (261204 決定。推定の式をやめ、描いた位置で判定する)。
+    返り値: {"下": [(文字, 収めるのに要る余白 mm), …], "左": [...]}。要る余白 = 余白 − 箱の端の位置 (紙の外なら負)。
+    箱は文字の高さ (下がりの部分を含む) で測るので、インクより最大 0.5 mm ほど厳しめ。
+    先に図を一度描く (描く前に位置を読むと、最初の文字の位置がずれる。261204 に実測で確認)。"""
+    fig.canvas.draw()
+    out = {"下": [], "左": []}
+    for t in texts:
+        s = t.get_text()
+        if not s or not t.get_visible():
+            continue
+        bb = t.get_window_extent()
+        x0, y0 = bb.x0 / fig.dpi * 25.4, bb.y0 / fig.dpi * 25.4
+        if y0 < 0:
+            out["下"].append((s, MARGIN_B - y0))
+        if x0 < 0:
+            out["左"].append((s, MARGIN_L - x0))
+    return out
+
+
+def group_xticklabels(ax, labels: list[str]) -> list:
+    """群名を横軸の目盛に 45° で書く (#1・#3・#9 UpSet・#10 で共通。261204 にまとめた)。書いた文字を返す。"""
+    ax.set_xticks(range(len(labels)))
+    return ax.set_xticklabels(labels, fontsize=XLABEL_FS, rotation=XLABEL_ROT, ha="right", rotation_mode="anchor")
 
 
 def box_panel(labels: list[str], ylabel: str):
@@ -336,8 +363,7 @@ def dots_mean_sd(ax, data: list, colors: list[str], hollow: list | None = None,
     rng = np.random.default_rng(JITTER_SEED)
     labels = getattr(ax, "_group_labels", None)
     if labels is not None:
-        ax.set_xticks(range(len(labels)))
-        ax.set_xticklabels(labels, fontsize=XLABEL_FS, rotation=XLABEL_ROT, ha="right", rotation_mode="anchor")
+        group_xticklabels(ax, labels)
     ax.tick_params(axis="x", length=plt.rcParams["ytick.major.size"], width=plt.rcParams["axes.linewidth"])
     ax.set_xlim(-0.5, len(data) - 0.5)
     stats = []

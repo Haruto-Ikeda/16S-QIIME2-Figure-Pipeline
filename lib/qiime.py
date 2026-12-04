@@ -92,13 +92,15 @@ class Log:
 
 
 def _split_note(msg: str) -> list[str]:
-    """警告の 1 行を一覧用に整える (印と字下げを外す。見切れの警告は「N群 (最長 …)」の 1 行)。"""
+    """警告の 1 行を一覧用に整える (印と字下げを外す。見切れの警告は「N群 (最長 …)」の 1 行)。
+    見切れの文は 2 つ (261204): 図を描いたあと「…で見切れています」・01 の直後の見込み「…で見切れる見込みです」。"""
     s = msg.replace("[注意]", "").replace("[注記]", "").strip()
-    m = re.match(r"^(.*?)で見切れている可能性があります \(群名を短くしてください\): (.*)$", s)
+    m = re.match(r"^(.*?)で見切れ(ています|る見込みです) \(群名を短くしてください\): (.*)$", s)
     if m:
-        items = [(name.strip(), float(mm)) for name, mm in re.findall(r"(.+?) \(約 ([\d.]+) mm\)(?:, )?", m.group(2))]
+        items = [(name.strip(), float(mm)) for name, mm in re.findall(r"(.+?) \(約 ([\d.]+) mm\)(?:, )?", m.group(3))]
         name, mm = max(items, key=lambda x: x[1])      # 数と一番長いものだけ（260928 決定・案 B）
-        return [f"{m.group(1)}で見切れている群: {len(items)}群 (最長 {name} 約 {mm:.1f} mm)"]
+        kind = "見切れている" if m.group(2) == "ています" else "見切れる見込みの"
+        return [f"{m.group(1)}で{kind}群: {len(items)}群 (最長 {name} 約 {mm:.1f} mm)"]
     return [s]
 
 
