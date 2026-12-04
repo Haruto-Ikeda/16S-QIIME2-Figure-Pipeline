@@ -27,7 +27,9 @@ def _die(msg: str) -> None:
 
 
 def _values(v) -> str:
-    return "all" if isinstance(v, str) else (", ".join(map(str, v)) or "なし")
+    if isinstance(v, str):
+        return "none (使わない)" if is_none(v) else "all"
+    return ", ".join(map(str, v)) or "なし"
 
 
 def _check_parent(log, pexp: Path, out: Path) -> str:

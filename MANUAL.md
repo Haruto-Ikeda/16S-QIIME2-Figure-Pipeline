@@ -269,9 +269,12 @@ output/16S/
 parent: "~/<親の実験フォルダ>"
 select:
   Group_name: all              # 使う群のリストか all
-  Subgroup_name: [SubA]        # 使うサブグループのリストか all
+  Subgroup_name: [SubA]        # 使うサブグループのリスト・all・none
   exclude: none                # さらに外す検体の ID のリストか none
 ```
+
+- `Subgroup_name` は 3 通りです。`all` = サブグループを全部使う、`none` = サブグループを使わない (検体は絞りません。選ぶ検体は `all` と同じ)、リスト = その値の検体だけ使う。
+- `none` と書いたのに、サブグループを使う設定 (`grouping.use_subgroup: true`・`style.subgroups` に記号を書いている) があると止まります。
 
 - `grouping.group_order` には、選んだあとのデータにある群だけを書きます。
 - 親が作り直されたら止まります (古い結果と混ざらないように)。
