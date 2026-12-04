@@ -31,7 +31,7 @@ runs:
 #     parent: "~/<親の実験フォルダ>"
 #     select:
 #       Group_name: all              # 使う群のリストか all
-#       Subgroup_name: [SubA]        # 使うサブグループのリストか all
+#       Subgroup_name: [SubA]        # 使うサブグループのリスト・all (全部使う)・none (サブグループを使わない。検体は絞らない)
 #       exclude: none                # さらに外す検体の ID のリストか none (例 [M0001P0001N0015])
 parent: none
 select: none

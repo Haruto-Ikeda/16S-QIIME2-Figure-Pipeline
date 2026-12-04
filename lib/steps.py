@@ -200,10 +200,20 @@ def check_config(cfg: dict) -> str:
         sel = cfg["select"]
         if not isinstance(sel, dict):
             _die("config の select: に Group_name・Subgroup_name・exclude を書いてください")
-        for k in ("Group_name", "Subgroup_name"):
-            v = sel.get(k)
-            if k not in sel or not ((isinstance(v, str) and v.strip().lower() == "all") or (isinstance(v, list) and v)):
-                _die(f"config の select.{k} は使う値のリストか all で書いてください (現在: {v!r})")
+        v = sel.get("Group_name")
+        if "Group_name" not in sel or not ((isinstance(v, str) and v.strip().lower() == "all") or (isinstance(v, list) and v)):
+            _die(f"config の select.Group_name は使う値のリストか all で書いてください (現在: {v!r})")
+        # Subgroup_name: none = サブグループを使わない (検体は絞らない)。all = 全部使う。リスト = その値だけ (2.0.2・261204 本人決定)
+        v = sel.get("Subgroup_name")
+        if "Subgroup_name" not in sel or not ((isinstance(v, str) and v.strip().lower() in ("all", "none")) or (isinstance(v, list) and v)):
+            _die(f"config の select.Subgroup_name は、使う値のリスト・all (全部使う)・none (サブグループを使わない) のどれかで書いてください (現在: {v!r})")
+        if is_none(v):
+            g, st = cfg.get("grouping"), cfg.get("style")
+            uses = (["grouping.use_subgroup: true"] if isinstance(g, dict) and g.get("use_subgroup") is True else []) \
+                + (["style.subgroups (記号)"] if isinstance(st, dict) and isinstance(st.get("subgroups"), dict) else [])
+            if uses:
+                _die(f"config の select.Subgroup_name: none (サブグループを使わない) が、サブグループを使う設定と食い違っています: {'・'.join(uses)}\n"
+                     "  ※ サブグループを使うなら Subgroup_name を all か使う値のリストに、使わないなら use_subgroup: false・style.subgroups: none にしてください")
         if "exclude" not in sel:
             _die("config の select.exclude がありません (外す検体の ID のリストか none)")
         _none_or_list(sel["exclude"], "select.exclude", ID_RE, "検体の ID (M0001P0001N0001)")
