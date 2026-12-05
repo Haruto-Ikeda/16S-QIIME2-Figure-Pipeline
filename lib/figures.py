@@ -1909,9 +1909,15 @@ def fig12_taxon_bar(ctx: dict, G, d: Path, n: int, total: int) -> None:
                 for p in ax.bar(x[i], means[i], BAR_FRAC, zorder=1, **PS.patch_kw(G.look[g], BAR_ALPHA)):
                     PS.inner_edge(p)                    # 斜線の棒の外枠は内側 (棒の高さ = 平均のまま)
             rng = np.random.default_rng(PS.JITTER_SEED)
+            pts = []                                   # 重なった点は y 軸が決まってから横へずらす (#1・#3 と同じ。261205)
             for i, v in enumerate(data):
-                PS.scatter_look(ax, x[i] + rng.uniform(-PS.DOT_JITTER, PS.DOT_JITTER, len(v)), v, G.look[order[i]],
-                                s=PS.DOT_S, zorder=2)
+                v = np.asarray(v, float)
+                xs = x[i] + rng.uniform(-PS.DOT_JITTER, PS.DOT_JITTER, len(v))
+                lk = G.look[order[i]]
+                coll = PS.scatter_look(ax, xs, v, lk, s=PS.DOT_S, zorder=2)
+                pts.append((x[i], v, xs, PS.dot_diam_mm(PS.DOT_S * float(lk.get("scale", 1))),
+                            [(coll, np.ones(len(v), bool))]))
+            PS.spread_on_ylim(ax, pts)
             ok = np.isfinite(sds)
             ax.errorbar(x[ok], means[ok], yerr=sds[ok], fmt="none", ecolor=PS.GREY, elinewidth=PS.MEAN_LW,
                         capsize=2, capthick=PS.MEAN_LW, zorder=3)

@@ -4,10 +4,9 @@
 設計の正本は ../README.md「作図パイプラインの設計」節。
 **コードは Scripts/figure/ と共有しない** (260917 決定・規約の例外)が、
 数値と描き方は Scripts/figure/plot_summary.py に合わせてある (右余白だけは 261125 に 16S 側を先に 4 → 6 mm にした):
-  **点の重なりをほどく処理 (spread_overlaps) を入れてある (261202 に入れ、261203 に改良版へ替えた)。ただし dots_mean_sd (#1・#3 の点の図) だけ。**
-  16S は dots_mean_sd より後に set_ylim を呼ぶので、`ylim_changed` に繋いで軸が決まるたびに点の位置を引き直す
-  (figure 側は軸を決めてから点を描く)。
-  ⚠️ **棒の図 (#10) は未追従**＝figures.py が DOT_JITTER を直に使って点を描き、dots_mean_sd を通らないため。
+  **点の重なりをほどく処理 (spread_overlaps) を入れてある**＝#1・#3 (dots_mean_sd。261202 に入れ、261203 に改良版へ替えた) と
+  #10 の棒 (figures.fig12_taxon_bar。261205)。16S は点を描いたあとで set_ylim を呼ぶので、spread_on_ylim で `ylim_changed` に繋ぎ、
+  軸が決まるたびに点の位置を引き直す (figure 側は軸を決めてから点を描く)。
   固定 mm レイアウト (tight_layout / bbox_inches="tight" は使わない)・軸高 48 mm・前景 #222222・
   フォント 基準 9 / 軸ラベル 10 / 星 9・箱の幅 0.55・群色の透明度 0.55・点は前景色。
 """
@@ -334,10 +333,15 @@ def spread_overlaps(jx, v, center, y_tol, min_gap):
     return out
 
 
-def _spread_on_ylim(ax, pts):
-    """y 軸が決まってから、重なった点を横へ均す（261202）。
+def dot_diam_mm(s: float) -> float:
+    """点の面積 (pt^2) → 直径 mm。重なりの判定に使う。"""
+    return 2.0 * (float(s) / np.pi) ** 0.5 * 25.4 / 72.0
 
-    16S は dots_mean_sd より後に ax.set_ylim を呼ぶ（有意差のブラケット・目盛 5 個で軸が伸びる）ので、
+
+def spread_on_ylim(ax, pts):
+    """y 軸が決まってから、重なった点を横へずらす（261202。#1・#3 の dots_mean_sd と #10 の棒で使う）。
+
+    16S は点を描いたあとで ax.set_ylim を呼ぶ（有意差のブラケット・目盛 5 個で軸が伸びる）ので、
     `ylim_changed` に繋いで軸が決まるたびに点の位置を引き直す。pts = [(群の位置, 値, 元の x, 点の直径 mm,
     [(PathCollection, その点の選び方), ...]), ...]。"""
     def _apply(*_a):
@@ -380,7 +384,7 @@ def dots_mean_sd(ax, data: list, colors: list[str], hollow: list | None = None,
         if ho.any():
             colls.append((ax.scatter(x[ho], v[ho], s=s_, marker=mk, facecolors=OPEN_FACE, edgecolors=c,
                                      linewidths=OPEN_LW, zorder=2), ho))
-        pts.append((i, v, x, 2.0 * (s_ / np.pi) ** 0.5 * 25.4 / 72.0, colls))   # 直径は群ごとの大きさから
+        pts.append((i, v, x, dot_diam_mm(s_), colls))   # 直径は群ごとの大きさから
         if len(v) == 0:
             stats.append((np.nan, np.nan))
             continue
@@ -390,7 +394,7 @@ def dots_mean_sd(ax, data: list, colors: list[str], hollow: list | None = None,
         if len(v) > 1:
             ax.errorbar(i, m, yerr=sd, fmt="none", ecolor=GREY, elinewidth=0.8, capsize=2.5, capthick=0.8, zorder=4)
         stats.append((m, sd))
-    _spread_on_ylim(ax, pts)   # y 軸が決まってから、重なった点を横へ均す（261202）
+    spread_on_ylim(ax, pts)   # y 軸が決まってから、重なった点を横へずらす（261202）
     return stats
 
 
