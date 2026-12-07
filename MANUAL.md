@@ -86,7 +86,7 @@ SILVA 144 SSURef NR99 の学習済み分類器 (QIIME 2 2026.7 用・full-length
   - FASTQ 以外のファイル (Mac の `.DS_Store`・`._…` などの隠しファイルを含む)
   - `Undetermined_…` の FASTQ (MiSeq が出す、どの検体にも振り分けられなかった読み)
   - R1 と R2 がそろっていない検体、ほかのランの番号の FASTQ
-- 新しいランは、供給元にこの名前で納品してもらいます。古い形の名前 (`SO001` など) は、手元で付け直してから使います (§3.4)。
+- 新しいランは、供給元にこの名前で納品してもらいます。古い形の名前 (架空の例 `AB001` のように、この形でない名前) は、手元で付け直してから使います (§3.4)。
 
 ### 3.2 SampleSheet.txt (`runs/<ラン>/SampleSheet.txt`)
 
@@ -97,14 +97,14 @@ SILVA 144 SSURef NR99 の学習済み分類器 (QIIME 2 2026.7 用・full-length
 
 ### 3.3 検体情報 CSV (`input/sample_information/`)
 
-- ファイル名: `<YYMMDD>_<P 番号 4 桁>_<名前>.csv` (例 `260709_0503_Sample information document.csv`)。
+- ファイル名: `<YYMMDD>_<P 番号 4 桁>_<名前>.csv` (架空の例 `250101_0001_Sample information document.csv`)。
 - 文字コード: UTF-8 (Excel なら「CSV UTF-8」で保存)。UTF-8 のエラーが出たときは §8 を見てください。
 - 形 (行の位置は固定。ひな形 `templates/sample_information_template.csv`):
 
 | 行 | 中身 |
 | --- | --- |
 | 1 | `Sample information` |
-| 2 | `Project No.,<番号>` (ファイル名の P 番号と同じ数。例 503) |
+| 2 | `Project No.,<番号>` (ファイル名の P 番号と同じ数。上の架空の例なら 1) |
 | 3〜5 | プロジェクト名・日付・担当者など (パイプラインは読まない) |
 | 6 | 空行 |
 | 7 | 列名。`No.`・`Sample_name`・`Group_name`・`Subgroup_name` が必須 (ほかの列があってもよい) |
@@ -112,7 +112,7 @@ SILVA 144 SSURef NR99 の学習済み分類器 (QIIME 2 2026.7 用・full-length
 
 - `No.` = 整数 (検体の ID の `N`)。重複は不可。
 - `Sample_name` = 検体名。図や表の検体の名前 (04 以降の ID) になります。全 CSV を通して重複は不可。
-  数字以外の文字を 1 文字以上入れてください (`727` は不可、`_727`・`M727` は可)。
+  数字以外の文字を 1 文字以上入れてください (`123` は不可、`_123`・`M123` は可)。
   QIIME 2 は数だけの列を数量として扱うので、検体名に使えません。
   数として読める名前が 1 つでもあると、01 で止まります。
   図 #7 (積み上げ棒・検体ごと) では、名前が `_番号` で終わると、群の中を番号の順に並べます。
@@ -141,7 +141,7 @@ SILVA 144 SSURef NR99 の学習済み分類器 (QIIME 2 2026.7 用・full-length
 | `quality_control` | `trim_left_f`・`trim_left_r` = 先頭から切る長さ (プライマーの長さ。27Fmod 20・338R 19。タグ分けのランは 23・22)、`trunc_len_f`・`trunc_len_r` = 品質が落ちる手前で切る長さ (§5 の `--stage 1` で決める) |
 | `exclude` | そのランで解析に入れない検体の ID のリスト (例 `[M0001P0001N0015]`)。無ければ none |
 | `parent:`・`select:` | 絞り込みの形 (§7) のときだけ。ふつうは両方 none |
-| `sample_info:` | 検体情報 CSV のリスト。各 CSV に `path` と `absent_ok` (FASTQ が無くてよい検体の No.。例 `[N0127, N0128]`。無ければ none) |
+| `sample_info:` | 検体情報 CSV のリスト。各 CSV に `path` と `absent_ok` (FASTQ が無くてよい検体の No.。架空の例 `[N0002, N0003]`。無ければ none) |
 | `diversity` | `sampling_depth_floor` = 希薄化の深さの下限 (研究室の慣習は 10000)、`random_seed` = 希薄化の乱数の種 (0 のままでよい) |
 | `classifier` | `path` = 分類器の `.qza` の場所、`n_jobs` = 分類の並列数 (1 つにつき分類器 1 つ分のメモリを使う。メモリ 8 GB なら 2。初回のあと `09_taxonomy/classify_peak_rss_mb.txt` を見て調整) |
 | `taxonomy` | `confidence` (0.7 のままでよい)・`collapse_ranks` (表にする階級) |

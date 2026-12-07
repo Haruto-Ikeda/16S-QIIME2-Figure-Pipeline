@@ -44,7 +44,7 @@ def prompt_experiment_dir() -> Path:
     絶対パス (~ も可) で受け取る。相対パスも受け付けるが、今いるフォルダが基準になる。必要ファイルが揃わなければ
     直さずに聞き直す (存在しないパスのまま走り出さない)。
     """
-    print("実験フォルダのパスを入力してください (絶対パスか ~ で始まるパス。例: ~/experiments/X01_example)")
+    print("実験フォルダのパスを入力してください (絶対パスか ~ で始まるパス。例: ~/experiments/example_experiment)")
     while True:
         raw = re.sub(r"\\(.)", r"\1", input("実験フォルダ> ").strip().strip('"').strip("'"))   # ドラッグ入力の「\ 」「\(」などの逃がしを戻す (点検 F284)
         if not raw:

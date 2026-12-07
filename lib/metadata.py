@@ -193,10 +193,10 @@ def validate(df: pd.DataFrame, columns: list[str], log, id_col: str = "#SampleID
     if hits:
         bad.append(f"{COL_NAME}: QIIME 2 の予約語です: {_list(hits)}")
     # 全部が数だと 04 の feature-table group が受け付けない。混在は 04 を通るが、数の名前だけが残ると作図で名前が合わなくなる
-    # (pandas が 727 を数に読む)。1 つでも数なら止める (261102 決定・案 2)
+    # (pandas が 123 のような名前を数に読む)。1 つでも数なら止める (261102 決定・案 2)
     hits = sorted(v for v in df[COL_NAME] if NUMERIC_RE.fullmatch(v))
     if hits:
-        bad.append(f"{COL_NAME}: 数として読める検体名があります: {_list(hits)} (数字以外の文字を 1 文字以上入れてください。例 _727・M727)")
+        bad.append(f"{COL_NAME}: 数として読める検体名があります: {_list(hits)} (数字以外の文字を 1 文字以上入れてください。例 _123・M123)")
     # 予約語（列名）。ID 列だけは予約語を「使わなければならない」ので対象外にする。
     hits = [c for c in df.columns if c != id_col and (c.lower() in RESERVED_CI or c in RESERVED_CS)]
     if hits:

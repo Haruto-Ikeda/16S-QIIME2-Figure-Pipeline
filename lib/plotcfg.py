@@ -150,7 +150,7 @@ STYLE_KEYS = ("groups", "subgroups", "open_note")
 GROUP_LOOK_KEYS = ("color", "hatch", "marker", "open", "scale")   # style.groups.<群> に書ける項目 (color だけ必須)
 SUB_LOOK_KEYS = ("marker", "open", "scale")                       # style.subgroups.<サブグループ> に書ける項目 (どれも省ける)
 LOOK_DEFAULT = {"hatch": 0, "marker": "o", "open": False, "scale": 1}   # 省いたときの値: 塗り・丸・塗りつぶし・大きさ 1
-CONVERT_HINT = ("1.x の書き方です。~/Claude/Scripts/16S/tools/convert_config_2.py で 2.0.0 の書き方 (grouping と style) に"
+CONVERT_HINT = ("1.x の書き方です。パイプラインのフォルダの tools/convert_config_2.py で 2.0.0 の書き方 (grouping と style) に"
                 "書き換えてください (書き方は config.example.yaml)")
 
 

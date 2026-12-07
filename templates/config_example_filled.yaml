@@ -15,7 +15,7 @@ threads: 0
 # FASTQ の名前は M<ラン 4 桁>P<プロジェクト 4 桁>N<通し 4 桁>_S…_L001_R1_001.fastq.gz (タグ分けは _Ssplit_)
 # 結合するランどうしで trim_left の開始位置が同じでないと、同じ菌が別の ASV に分かれ、ランの差が群の差のように見える
 runs:
-  - path: "~/experiments/X01_example/input/16S/runs/250101_M0001"
+  - path: "~/experiments/example_experiment/input/16S/runs/250101_M0001"
     quality_control:              # ランごとに書く。trim_left は切ったあとの開始位置がランどうしでそろうように
       trim_left_f: 20             #   プライマー長。27Fmod 20 bp (タグ分けのランは先頭に余分な 3 塩基があるので 23)
       trim_left_r: 19             #   338R 19 bp (タグ分けのランは 22)
@@ -39,10 +39,10 @@ select: none
 # --- 検体情報 CSV (リスト。使う検体の載っている CSV をすべて書く) ---
 # ファイル名は <YYMMDD>_<P 番号 4 桁>_…csv。FASTQ の名前の P と、ファイル名の番号・2 行目の Project No. で CSV を選ぶ
 # ヘッダ行と列名はコードに固定 (変わったら止めて気づけるようにするため)。文字コードは UTF-8 (Excel の「CSV UTF-8」)
-# absent_ok = この CSV の検体のうち、どのランにも FASTQ が無くてよい No. (MiSeq に出していない検体。例 [N0127, N0128])
+# absent_ok = この CSV の検体のうち、どのランにも FASTQ が無くてよい No. (MiSeq に出していない検体。架空の例 [N0002, N0003])
 #   それ以外で FASTQ が無い検体があれば止まる (入れ忘れに気づくため)
 sample_info:
-  - path: "~/experiments/X01_example/input/sample_information/250101_0001_Sample information document.csv"
+  - path: "~/experiments/example_experiment/input/sample_information/250101_0001_Sample information document.csv"
     absent_ok: [N0010]
 
 # --- 多様性 ---
