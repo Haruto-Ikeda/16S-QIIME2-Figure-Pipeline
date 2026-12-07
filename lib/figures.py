@@ -384,13 +384,18 @@ def _log_empty(log, empty: list[str], floor: int) -> None:
 def _warn_clipped(log, fig, texts, where: dict | None = None, verb: str = "見切れています") -> None:
     """群名が紙の下か左から出ていれば [注意] を出す (260921 指示。261204 決定: 描いた図の位置で判定する。
     それまでは群名の長さに隙間の推定値を足して判定しており、#5 では約 1.2 mm 厳しすぎた)。
-    括弧の数値 = その群名を収めるのに要る余白。where ({"下": "#5 の", …})・verb は 01 の直後の見込み (predict_clipping) のときだけ使う。"""
+    括弧の数値 = その群名を収めるのに要る余白。where ({"下": "#5 の", …})・verb は 01 の直後の見込み (predict_clipping) のときだけ使う。
+    where があるとき (= 見込み) は、その場でも出す (Q.Log の now=True。2.1.1・261207。最後の注記にも残る)。"""
     for side, items in PS.clipped_labels(fig, texts).items():
         items = list(dict.fromkeys(items))             # 同じ名前が並ぶとき (サブグループ名だけの群名) は 1 回だけ
         if items:
             m = PS.MARGIN_B if side == "下" else PS.MARGIN_L
-            log(f"  [注意] 群名が長く、{(where or {}).get(side, '')}{side}余白 {m} mm で{verb} (群名を短くしてください): "
-                + ", ".join(f"{s} (約 {h:.1f} mm)" for s, h in items))
+            msg = (f"  [注意] 群名が長く、{(where or {}).get(side, '')}{side}余白 {m} mm で{verb} (群名を短くしてください): "
+                   + ", ".join(f"{s} (約 {h:.1f} mm)" for s, h in items))
+            if where is not None:
+                log(msg, now=True)
+            else:
+                log(msg)
 
 
 def _band_labels(bx, y: float, pitch: float, labels: list[str]) -> list:
@@ -430,6 +435,7 @@ def predict_clipping(cfg: dict, out: Path, log) -> None:
     """01 の直後に、群名が図で見切れる見込みを知らせる (261204 決定。数時間の計算のあとで初めて分かるのを避けるため)。
     作図と同じ群名の書き方 (PS.group_xticklabels・_band_labels・_matrix_labels) で試しの図を組み、
     同じ判定 (PS.clipped_labels) で測る。図には残さない。
+    文は画面とログにその場で出し、最後の注記にも残す (2.1.1・261207。2.0.1 では最後の注記にしか出ていなかった)。
     群の設定に誤りがあれば何も出さずに戻る (止めるのは今までどおり 10。261204 本人決定)。
     色の帯の図の左は #7 の位置で測る (#8・#11 は軸がもっと右にあり、#6 群平均は木の順に並ぶので、左は #7 と違う)。"""
     try:

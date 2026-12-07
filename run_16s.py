@@ -157,6 +157,7 @@ def main() -> None:
             MD.write(before, after, sinfo, md_dir)
         C.record(ctx, "01")
         # 群名が図で見切れる見込みを、数時間の計算の前に知らせる (261204 決定。止めない。群の設定に誤りがあれば何も出さない)
+        # 文はここで画面とログに出て、最後の注記にも残る (2.1.1・261207)
         FG.predict_clipping(cfg, out, log)
 
         # ---------------- 02 Import ----------------
