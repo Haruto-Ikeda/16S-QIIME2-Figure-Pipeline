@@ -27,15 +27,18 @@ class Log:
     def __init__(self, path: Path | None = None):
         self.f = open(path, "a", encoding="utf-8") if path else None
         self.where = ""                                  # いまの手順（警告の見出しに使う）
-        self.notes: dict[str, list[str]] = {}            # 手順 → 警告・[注記]（途中では出さず、最後にまとめて出す。260927 決定）
+        self.notes: dict[str, list[str]] = {}            # 手順 → 警告・[注記]（途中では出さず、最後にまとめて出す。260927 決定。now=True の文だけはその場でも出す）
 
-    def __call__(self, msg: str = "") -> None:
+    def __call__(self, msg: str = "", now: bool = False) -> None:
+        """now=True: [注意]・[注記] をその場でも出す (最後の注記にも残す)。01 の直後の見切れの見込みだけが使う
+        (2.1.1・261207。2.0.1 では最後の注記にしか出ず、早めの知らせになっていなかった)。"""
         if ("[注意]" in msg or "[注記]" in msg) and "[エラー]" not in msg:
             for item in _split_note(msg):
                 lst = self.notes.setdefault(self.where, [])
                 if item not in lst:                      # 同じ文は 1 回だけ
                     lst.append(item)
-            return
+            if not now:
+                return
         m = re.match(r"^(\d\d)\s+\d+/\d+\|[^|]*\|([^:]+)", msg)
         if m:
             self.where = f"{m.group(1)} {m.group(2).strip()}"
@@ -93,7 +96,8 @@ class Log:
 
 def _split_note(msg: str) -> list[str]:
     """警告の 1 行を一覧用に整える (印と字下げを外す。見切れの警告は「N群 (最長 …)」の 1 行)。
-    見切れの文は 2 つ (261204): 図を描いたあと「…で見切れています」・01 の直後の見込み「…で見切れる見込みです」。"""
+    見切れの文は 2 つ (261204): 図を描いたあと「…で見切れています」・01 の直後の見込み「…で見切れる見込みです」。
+    見込みの文は、その場にも元の形 (全部の群名つき) で出る (Log の now=True。2.1.1)。"""
     s = msg.replace("[注意]", "").replace("[注記]", "").strip()
     m = re.match(r"^(.*?)で見切れ(ています|る見込みです) \(群名を短くしてください\): (.*)$", s)
     if m:
