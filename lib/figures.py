@@ -1610,9 +1610,11 @@ def fig10_heatmap(ctx: dict, G, d: Path, n: int, total: int) -> None:
         cb_w, cb_gap = 3, 3
         left = PS.MARGIN_L + cb_w + cb_gap
         fig_w = left + ax_w + name_w + PS.MARGIN_R
-        fig_h = PS.MARGIN_B + ax_h + PS.MARGIN_T
+        cb_len = PS.PLOT_H_MM                         # カラーバーの長さは常に 48 mm (2.2.0。以前は低い行列ではその高さに縮め、1 行だと目盛が重なった)
+        body_h = max(ax_h, cb_len)                    # 行列が 48 mm より低いときは、図の高さをカラーバーに合わせる (図の高さがほかの図とそろう)
+        fig_h = PS.MARGIN_B + body_h + PS.MARGIN_T
         fig = matplotlib.pyplot.figure(figsize=(fig_w * PS.MM, fig_h * PS.MM))
-        ax = fig.add_axes([left / fig_w, PS.MARGIN_B / fig_h, ax_w / fig_w, ax_h / fig_h])
+        ax = fig.add_axes([left / fig_w, PS.MARGIN_B / fig_h, ax_w / fig_w, ax_h / fig_h])   # 行列は下 (群の色の帯のすぐ上)。低い行列では、カラーバーが行列より上へ出る
         ax.imshow(np.ma.masked_invalid(L.to_numpy()), cmap=cmap, norm=norm, aspect="auto", interpolation="nearest")   # n = 0 の群の列は塗らない (0% の色と区別する)
         for g in empty:                                # 列を枠で囲み、中に「< 10,000 reads」
             j = order.index(g)
@@ -1668,9 +1670,9 @@ def fig10_heatmap(ctx: dict, G, d: Path, n: int, total: int) -> None:
         for g in skipped_cols:                         # 検定から外した群は帯の中に「n < 3」
             _band_note(bx, y, W, order.index(g), "white" if G.no_color else G.look[g], f"n < {G.min_n}")
         _warn_clipped(log, fig, _band_labels(bx, y, W, shown))   # 名前が余白に収まらないとき
-        cb_len = min(PS.PLOT_H_MM, ax_h)          # 長さは軸高 48 mm に固定・上端を行列の上端にそろえる（規約。低い行列ではその高さ）
-        ext = cb_len * 0.05                           # 下端の三角 (既定の長さ = 本体の 5%) は本体の下に足す。本体は 48 mm で行列の上下の端にそろえる
-        cax = fig.add_axes([PS.MARGIN_L / fig_w, (PS.MARGIN_B + ax_h - cb_len - ext) / fig_h, cb_w / fig_w, (cb_len + ext) / fig_h])
+        # カラーバー: 長さ 48 mm (規約)。行列が 48 mm 以上なら上端を行列の上端に、低ければ下端を行列の下端にそろえる
+        ext = cb_len * 0.05                           # 下端の三角 (既定の長さ = 本体の 5%) は本体の下に足す。本体は 48 mm で、12 行の行列なら上下の端にそろう
+        cax = fig.add_axes([PS.MARGIN_L / fig_w, (PS.MARGIN_B + body_h - cb_len - ext) / fig_h, cb_w / fig_w, (cb_len + ext) / fig_h])
         cb = fig.colorbar(matplotlib.cm.ScalarMappable(norm=norm, cmap=cmap), cax=cax, extend="min")   # 下端の三角 = 0.1% 未満 (0 を含む) もこの色
         cax.yaxis.set_ticks_position("left")
         cax.yaxis.set_label_position("left")
@@ -2094,9 +2096,11 @@ def _ancom_draw(G, d: Path, name: str, rank: str, res, comps: list, small: dict,
     cb2_x = PS.MARGIN_L + cb_w + cb_lab
     left = cb2_x + cb_w + cb_gap
     fig_w = left + ax_w + name_w + PS.MARGIN_R
-    fig_h = PS.MARGIN_B + ax_h + PS.MARGIN_T
+    cb_len = PS.PLOT_H_MM                           # カラーバーの長さは常に 48 mm (2.2.0。以前は低い行列ではその高さに縮め、1〜2 行だと目盛が重なった)
+    body_h = max(ax_h, cb_len)                      # 行列が 48 mm より低いときは、図の高さをカラーバーに合わせる (図の高さがほかの図とそろう)
+    fig_h = PS.MARGIN_B + body_h + PS.MARGIN_T
     fig = matplotlib.pyplot.figure(figsize=(fig_w * PS.MM, fig_h * PS.MM))
-    ax = fig.add_axes([left / fig_w, PS.MARGIN_B / fig_h, ax_w / fig_w, ax_h / fig_h])
+    ax = fig.add_axes([left / fig_w, PS.MARGIN_B / fig_h, ax_w / fig_w, ax_h / fig_h])   # 行列は下 (群の色の帯のすぐ上)。低い行列では、カラーバーが行列より上へ出る
     vmax = float(np.nanmax(np.abs(L.to_numpy())))
     step = PS.tick_step(vmax, 0, 2)
     vmax = step * 2
@@ -2140,12 +2144,12 @@ def _ancom_draw(G, d: Path, name: str, rank: str, res, comps: list, small: dict,
             _band_note(bx, y, W, jj, "white" if G.no_color else G.look[g], f"n < {G.min_n}")
     shown = [g.split(" ", 1)[1] for g in cols] if (G.use_subgroup and G.show_subgroup) else cols
     _warn_clipped(log, fig, _band_labels(bx, y, W, shown))
-    cb_len = min(PS.PLOT_H_MM, ax_h)          # #8・#11 と同じ: 長さ 48 mm・上端を行列の上端にそろえる
+    # カラーバー: 長さ 48 mm。行列が 48 mm 以上なら上端を行列の上端に、低ければ下端を行列の下端にそろえる
     for x0, norm, cmap, label, ticks in ((PS.MARGIN_L, norm_ab, cmap_ab, "Relative abundance (%)",
                                           range(HEAT_VMIN, HEAT_VMAX + 1)),
                                          (cb2_x, norm_fc, cmap_fc, "Log fold change", [-vmax, -step, 0, step, vmax])):
         ext = cb_len * 0.05 if x0 == PS.MARGIN_L else 0.0   # 存在量のバーだけ、三角を本体の下に足す
-        cax = fig.add_axes([x0 / fig_w, (PS.MARGIN_B + ax_h - cb_len - ext) / fig_h, cb_w / fig_w, (cb_len + ext) / fig_h])
+        cax = fig.add_axes([x0 / fig_w, (PS.MARGIN_B + body_h - cb_len - ext) / fig_h, cb_w / fig_w, (cb_len + ext) / fig_h])
         cb = fig.colorbar(matplotlib.cm.ScalarMappable(norm=norm, cmap=cmap), cax=cax,
                           extend="min" if x0 == PS.MARGIN_L else "neither")   # 存在量だけ下端に三角
         cax.yaxis.set_ticks_position("left")
