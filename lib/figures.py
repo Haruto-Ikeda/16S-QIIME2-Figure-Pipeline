@@ -1063,7 +1063,7 @@ def fig06_permanova(ctx: dict, G, d: Path, n: int, total: int) -> None:
     log(f"  置換 {NPERM} 回・種 {PERM_SEED}・BH (検定ごと)・scikit-bio {skbio.__version__} (permanova / permdisp)")
 
 
-LEAF_MM = 4            # 1 検体 = 4 mm（#6 検体版・#7 共通。260922 決定: 3 mm → 4 mm。群 8 mm = 検体 2 本分・記号に余裕 (260922 時点は番号も)。X01 で約 520 mm）
+LEAF_MM = 4            # 1 検体 = 4 mm（#6 検体版・#7 共通。260922 決定: 3 mm → 4 mm。群 8 mm = 検体 2 本分・記号に余裕 (260922 時点は番号も)。検体が 130 個なら約 520 mm）
 BAND_MM, BAND_GAP_MM = 3.0, 0.5   # 葉の下: 群の色の帯 → サブグループの記号 → 検体名 (45°)
 BAND_EDGE_LW = 0.4                 # 斜線の帯の外枠 (白地の帯の形が分かるように。塗りの帯には外枠なし。2.0.0)
 # 葉の下の文字は検体名 (newID) を 45° (261022 決定。それまでは群の中の番号を 0°)。下の余白は広げず、長い名前は見切れてよい
@@ -1237,7 +1237,7 @@ OTHERS_COLOR = "#BBBBBB"
 BAR_FRAC = 0.8          # 棒の幅（1 群 / 1 検体の幅に対する割合。棒のあいだに隙間を空ける）
 BAR_ALPHA = 0.6         # #10 の棒の塗りの濃さ（群の色を薄くして、棒の中の点を見せる。260924 に 0.3・260928 決定で 0.6。規約 Skills/figure-plotting と同じ）
 # #10 の縦軸の上端は決まった段から選ぶ（260924 決定）。1・2・4・6・8 の階段 (桁共通) で下限 0.4%（261020 決定: 1・2・4 から 6・8 を足し、4 → 10 などの隙間を埋めた）。
-# 4 等分した目盛がどの段でも読みやすい数になる（1・2・5 の階段では 0.5 が 0.125 刻みになった）。X01 の属で軸は 13 種類 (261020)
+# 4 等分した目盛がどの段でも読みやすい数になる（1・2・5 の階段では 0.5 が 0.125 刻みになった）。検体の多い実験の属で、軸は 13 種類になった (261020)
 TAXON_BAR_TOPS = (0.4, 0.6, 0.8, 1, 2, 4, 6, 8, 10, 20, 40, 60, 80, 100)
 # アーカイブ plot_02 の名前の整形（normalize_taxon_header）をそのまま移植。SILVA 144 の k__ にも対応させた
 UNCULTURED_TERMS = {"uncultured", "uncultured bacterium", "metagenome", "gut metagenome", "soil metagenome",
@@ -1900,7 +1900,7 @@ def fig12_taxon_bar(ctx: dict, G, d: Path, n: int, total: int) -> None:
         shown_order = list(G.order)                      # 図に並べる群 (n = 0 の群も含む)。order = 検体の残った群 (検定・CSV)
         _log_empty(log, empty, _floor_of(ctx))
         sub = _csv_dir(d, name)                          # CSV は他の図と同じ「taxon-bar」
-        pdfs = _fig_dir(d, name)                        # PDF（X01 で 1,027 枚）は 10_taxon-bar/ の直下
+        pdfs = _fig_dir(d, name)                        # PDF（多いと 1,000 枚を超える）は 10_taxon-bar/ の直下
         rows, stat_rows, n_sig = [], [], 0
         for t in taxa:
             data = [ra.loc[t, grp == g].to_numpy(dtype=float) for g in order]
@@ -2192,7 +2192,7 @@ def fig13_ancombc(ctx: dict, G, d: Path, n: int, total: int) -> None:
             log(f"  [注記] n < {G.min_n} のため ANCOM-BC の計算から外した群があります (列は残し、帯に n < {G.min_n} と書きます): "
                 + ", ".join(f"{g} (n = {m})" for g, m in small.items()))
         # 載せるタクソン = 比較から交互に 1 つずつ、|ln fold change| の大きい順に、全体で top_n 個（260924 決定・案 B）。
-        # 行数を決まった数（X01 は 12 = 軸高 48 mm ÷ 4 mm）にして、図の高さを他の図とそろえる。all なら有意の属を全部 (261021)
+        # 行数を決まった数（既定は 12 = 軸高 48 mm ÷ 4 mm）にして、図の高さを他の図とそろえる。all なら有意の属を全部 (261021)
         queue = {}
         for g in comps:
             r = res[(res.group == g) & res.sig & ~res.struc_zero]

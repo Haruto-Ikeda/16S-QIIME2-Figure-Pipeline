@@ -136,7 +136,7 @@ def runs_of(cfg: dict) -> list[dict]:
 
 def sample_info_of(cfg: dict) -> dict[int, dict]:
     """config の sample_info: (CSV のリスト) を確かめ、{P 番号: {path, absent_ok (No. の集合)}} を返す (261021 決定・③)。
-    各 CSV に path と absent_ok (その CSV の検体のうち FASTQ が無くてよい No.。N0127 の形か none) を書く (261022 決定)。
+    各 CSV に path と absent_ok (その CSV の検体のうち FASTQ が無くてよい No.。N0001 の形か none) を書く (261022 決定)。
     中身の照合 (2 行目の Project No.・No. の重複など) は 01 で行う。"""
     v = cfg.get("sample_info")
     if isinstance(v, dict):
@@ -153,11 +153,11 @@ def sample_info_of(cfg: dict) -> dict[int, dict]:
             _die(f"検体情報 CSV がありません: {p}")
         m = CSV_NAME_RE.fullmatch(p.name)
         if not m:
-            _die(f"検体情報 CSV のファイル名は <YYMMDD>_<P 番号 4 桁>_…csv の形にしてください (例 260709_0503_Sample information document.csv。現在: {p.name})")
+            _die(f"検体情報 CSV のファイル名は <YYMMDD>_<P 番号 4 桁>_…csv の形にしてください (架空の例 250101_0001_Sample information document.csv。現在: {p.name})")
         pn = int(m.group(1))
         if pn in out:
             _die(f"P 番号 {m.group(1)} の検体情報 CSV が 2 つあります: {out[pn]['path'].name} と {p.name}")
-        absent = _none_or_list(e["absent_ok"], f"{key}.absent_ok", N_RE, "No. (N0127)")
+        absent = _none_or_list(e["absent_ok"], f"{key}.absent_ok", N_RE, "No. (N0001)")
         out[pn] = dict(path=p, absent_ok={int(N_RE.fullmatch(x).group(1)) for x in absent})
     return out
 
@@ -187,7 +187,7 @@ def check_config(cfg: dict) -> str:
     if "quality_control" in cfg:
         _die("config の quality_control は、runs: の各ランの中へ移しました (261021。ランごとに書きます)")
     if "absent_ok" in cfg:
-        _die("config の absent_ok は、sample_info: の各 CSV の中へ移しました (261022。その CSV の No. を N0127 の形で書きます)")
+        _die("config の absent_ok は、sample_info: の各 CSV の中へ移しました (261022。その CSV の No. を N0001 の形で書きます)")
     md = mode(cfg)
     if md == "parent":
         miss = [k for k in RUN_KEYS if k != "runs" and k not in cfg]

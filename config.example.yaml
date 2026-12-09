@@ -39,7 +39,7 @@ select: none
 # --- 検体情報 CSV (リスト。使う検体の載っている CSV をすべて書く) ---
 # ファイル名は <YYMMDD>_<P 番号 4 桁>_…csv。FASTQ の名前の P と、ファイル名の番号・2 行目の Project No. で CSV を選ぶ
 # ヘッダ行と列名はコードに固定 (変わったら止めて気づけるようにするため)。文字コードは UTF-8 (Excel の「CSV UTF-8」)
-# absent_ok = この CSV の検体のうち、どのランにも FASTQ が無くてよい No. (MiSeq に出していない検体。例 [N0127, N0128])
+# absent_ok = この CSV の検体のうち、どのランにも FASTQ が無くてよい No. (MiSeq に出していない検体。架空の例 [N0002, N0003])
 #   それ以外で FASTQ が無い検体があれば止まる (入れ忘れに気づくため)
 sample_info:
   - path: "~/<実験フォルダ>/input/sample_information/<YYMMDD>_<P 4 桁>_<名前>.csv"
