@@ -17,8 +17,8 @@ MiSeq の 16S rRNA 遺伝子 (V1-V2 領域・27Fmod / 338R) の paired-end FASTQ
 | QIIME 2 2026.7 (amplicon) の conda 環境 | 公式の手順で作った env。R と R のパッケージ (dada2・ANCOMBC・phyloseq)、scikit-bio などはこの env に含まれています。env の名前は何でもかまいません |
 | このパイプラインのフォルダ一式 | `run_16s.py`・`lib/`・`config.example.yaml`・`classifier/`・この手引きなど |
 | SILVA 144 の分類器 | `classifier/` に同梱 (§2) |
-| 空き容量 | 分類器 2.9 GB のほか、実験 1 つにつき FASTQ と出力で数 GB (126 検体のランで FASTQ 2.1 GB・出力 2.3 GB) |
-| 時間 | 126 検体・1 ランで約 1 時間 (Apple M2・メモリ 8 GB での実測)。DADA2 と 09 の分類に時間がかかります |
+| 空き容量 | 分類器 2.9 GB のほか、実験 1 つにつき FASTQ と出力で数 GB (検体が 100 個ほどのランで FASTQ 約 2 GB・出力 約 2 GB) |
+| 時間 | 検体が 100 個ほどの 1 ランで約 1 時間 (Apple M2・メモリ 8 GB での目安)。DADA2 と 09 の分類に時間がかかります |
 
 > **[未記入] OS ごとの環境の作り方**: 使う OS (Windows の WSL・Linux・macOS) が決まったら、QIIME 2 の公式の手順へのリンクと、確かめ方をここに書きます。
 
@@ -165,7 +165,7 @@ SILVA 144 SSURef NR99 の学習済み分類器 (QIIME 2 2026.7 用・full-length
 - `open_note` は、白抜き (`open: true`) を使うときの意味の文 (凡例に出ます)。使わないときは none。
 - 書いた名前がデータに無いとき、データにある群・サブグループを書いていないとき、使わない記録 (使わないのに書いた `subgroup_order`・白抜きを使わないのに書いた `open_note`) があるときは止まります。
 - 斜線は、点・線・楕円の図 (#2・#4・#9) には付きません。同じ色の群をそれらの図で見分けたいときは、`marker` を書いてください。
-- 1.x の config (`grouping` に `group_subgroup_colors`・`show_group_subgroup` がある形) では止まります。`tools/convert_config_2.py` で書き換えます。汎用の作図 (`Scripts/figure/plot_16s_taxon.py`) の図の設定の `series.colors` も、同じスクリプトで `series.style` に書き換えます。
+- 1.x の config (`grouping` に `group_subgroup_colors`・`show_group_subgroup` がある形) では止まります。`tools/convert_config_2.py` で書き換えます。別の作図スクリプト (このリポジトリには含まれません) の図の設定の `series.colors` も、同じスクリプトで `series.style` に書き換えます。
   - 試す (書き換えない): `python tools/convert_config_2.py <config>...`。新しい節と、捨てる記録 (描いていなかったサブグループの記号など) を表示します。
   - 書き換える: `python tools/convert_config_2.py <config>... --write --backup-dir <控えの置き場>`。元のファイルを控えに写してから書きます。
   - 見た目は 1.x と同じになるように書き換え、そうなっていることを確かめてから書きます (確かめられなければ書きません)。色や記号の行の後ろのコメントは残します。

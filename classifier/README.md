@@ -17,8 +17,8 @@ classifier/
 ├── human-stool/           ○ 任意 (種まで・ヒト糞便)                903 MB  ✅
 └── animal-distal-gut/     ○ 任意 (種まで・動物糞便=マウスに最も近い) 903 MB  ✅
 
-**260913: 4 種すべて取得・md5 照合済み（計 2.9 GB）。** 各フォルダに `.qza` / `.md5` / `.doi` / SILVA 同梱 `README`。
-**既定は `uniform`**（決定の経緯は `../README.md` の B-5b）。weighted は config 差し替えだけで使える。
+**4 種すべて取得・md5 照合済み（計 2.9 GB）。** 各フォルダに `.qza` / `.md5` / `.doi` / SILVA 同梱 `README`。
+**既定は `uniform`**。weighted は config 差し替えだけで使える。
 ```
 
 各 weighted フォルダは `.md5` / `.doi` / `README` のみ取得済み。**照合すべき md5**:
@@ -29,7 +29,7 @@ classifier/
 | human-stool | `76066593508e0073873455246a574e8a` |
 | animal-distal-gut | `6a88eb76b15a6af3aea12913d4376083` |
 
-### 動作確認 (260912)
+### 動作確認
 
 ```
 $ qiime tools peek <uniform の .qza>       # rachis-qiime2-2026.7
@@ -41,7 +41,7 @@ Data format: TaxonomicClassiferTemporaryPickleDirFmt
 
 取得元: https://www.arb-silva.de/current-release/QIIME2/2026.7/SSU/full-length/uniform/
 
-### 同フォルダの 3 ファイルの区別 (260912 実物照合)
+### 同フォルダの 3 ファイルの区別
 
 | ファイル | サイズ | 判断 |
 | --- | --- | --- |
@@ -70,7 +70,7 @@ e16b9bc78dafa2f344563e570bbf25ba
 cd <パイプラインのフォルダ>/classifier/uniform && md5 -r *.qza && cat *.qza.md5
 ```
 
-⚠️ **パイプラインは md5 照合を行わない**（260915 判断で廃止・config からも `md5` キーを削除）。
+⚠️ **パイプラインは md5 照合を行わない**（config にも `md5` キーは無い）。
 **ダウンロード直後に、この手順で人が 1 度だけ確認する。**
 
 ## DOI (論文の Methods に書く)

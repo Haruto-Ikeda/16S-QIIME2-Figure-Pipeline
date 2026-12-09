@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """qiime.py — QIIME 2 コマンドの実行・ログ・スキップ判定・エラー処理。
 
-設計の正本は ../README.md。ここは「各ステップが共通で使う土台」だけを持つ。
+ここは「各ステップが共通で使う土台」だけを持つ。
 
-- 実行環境は **利用者が先に `conda activate rachis-qiime2-2026.7` している前提** (B-2)。
+- 実行環境は **利用者が先に `conda activate rachis-qiime2-2026.7` している前提**。
   絶対パス起動は R_HOME が張られず dada2 が segfault するため、env の外にいたら止める。
-- 出力が既にあればスキップする (アーカイブから受け継いだ再開設計)。飛ばす前に各ステップが条件を照合する (lib/conditions.py・261014 E1a)。
-- ログの書式もアーカイブ準拠: `01  1/3|　実行　|demux.qza`
+- 出力が既にあればスキップする (以前の版から受け継いだ再開設計)。飛ばす前に各ステップが条件を照合する (lib/conditions.py)。
+- ログの書式も以前の版と同じ: `01  1/3|　実行　|demux.qza`
 """
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-ENV_NAME = "rachis-qiime2-2026.7"        # README の手順で作る env の名前（案内に使うだけ。判定は版で行う）
-QIIME_VERSION = "2026.7"                 # この版の QIIME 2 でだけ動かす（261015 E4b）
+ENV_NAME = "rachis-qiime2-2026.7"        # 公式の手順で作る env の名前（案内に使うだけ。判定は版で行う）
+QIIME_VERSION = "2026.7"                 # この版の QIIME 2 でだけ動かす
 
 
 class Log:
@@ -27,11 +27,11 @@ class Log:
     def __init__(self, path: Path | None = None):
         self.f = open(path, "a", encoding="utf-8") if path else None
         self.where = ""                                  # いまの手順（警告の見出しに使う）
-        self.notes: dict[str, list[str]] = {}            # 手順 → 警告・[注記]（途中では出さず、最後にまとめて出す。260927 決定。now=True の文だけはその場でも出す）
+        self.notes: dict[str, list[str]] = {}            # 手順 → 警告・[注記]（途中では出さず、最後にまとめて出す。now=True の文だけはその場でも出す）
 
     def __call__(self, msg: str = "", now: bool = False) -> None:
         """now=True: [注意]・[注記] をその場でも出す (最後の注記にも残す)。01 の直後の見切れの見込みだけが使う
-        (2.1.1・261207。2.0.1 では最後の注記にしか出ず、早めの知らせになっていなかった)。"""
+        (2.1.1。2.0.1 では最後の注記にしか出ず、早めの知らせになっていなかった)。"""
         if ("[注意]" in msg or "[注記]" in msg) and "[エラー]" not in msg:
             for item in _split_note(msg):
                 lst = self.notes.setdefault(self.where, [])
@@ -50,7 +50,7 @@ class Log:
             self.f.flush()
 
     def step(self, step: str, n: int, total: int, done: bool, name: str, detail: str = "") -> None:
-        """アーカイブ準拠の進捗行。done=True なら「スキップ」。"""
+        """以前の版と同じ進捗行。done=True なら「スキップ」。"""
         mark = "スキップ" if done else "　実行　"
         self(f"{step}  {n}/{total}|{mark}|{name}" + (f": {detail}" if detail else ""))
 
@@ -59,7 +59,7 @@ class Log:
         self(title)
 
     def summary(self) -> list[str]:
-        """最後の「注記: N件」と一覧 (260927 指定)。
+        """最後の「注記: N件」と一覧。
         続く手順で注記がまったく同じなら 1 つにまとめ、見出しを「10 #4 PCoA PCo1×PCo2, PCoA 交差形式 PCo1〜4」とする。
         N = まとめたあとの見出しの数。"""
         blocks: list[list] = []                          # [[見出し, …], 注記の並び]
@@ -68,10 +68,10 @@ class Log:
                 blocks[-1][0].append(where)
             else:
                 blocks.append([[where], items])
-        lines = [f"注記: {len(blocks)}件"]                  # 「警告」でなく「注記」（260927 指示）
+        lines = [f"注記: {len(blocks)}件"]                  # 「警告」でなく「注記」
         for heads, items in blocks:
             head = heads[0] or "(手順の前)"
-            if len(heads) > 1 and all(re.match(r"^\d\d\. ", h or "") for h in heads):   # 手順の見出しが並ぶときは番号だけ（261015）
+            if len(heads) > 1 and all(re.match(r"^\d\d\. ", h or "") for h in heads):   # 手順の見出しが並ぶときは番号だけ
                 lines.append(", ".join(h[:2] for h in heads))
                 lines += [f"  - {it}" for it in items]
                 lines.append("")
@@ -96,13 +96,13 @@ class Log:
 
 def _split_note(msg: str) -> list[str]:
     """警告の 1 行を一覧用に整える (印と字下げを外す。見切れの警告は「N群 (最長 …)」の 1 行)。
-    見切れの文は 2 つ (261204): 図を描いたあと「…で見切れています」・01 の直後の見込み「…で見切れる見込みです」。
+    見切れの文は 2 つ: 図を描いたあと「…で見切れています」・01 の直後の見込み「…で見切れる見込みです」。
     見込みの文は、その場にも元の形 (全部の群名つき) で出る (Log の now=True。2.1.1)。"""
     s = msg.replace("[注意]", "").replace("[注記]", "").strip()
     m = re.match(r"^(.*?)で見切れ(ています|る見込みです) \(群名を短くしてください\): (.*)$", s)
     if m:
         items = [(name.strip(), float(mm)) for name, mm in re.findall(r"(.+?) \(約 ([\d.]+) mm\)(?:, )?", m.group(3))]
-        name, mm = max(items, key=lambda x: x[1])      # 数と一番長いものだけ（260928 決定・案 B）
+        name, mm = max(items, key=lambda x: x[1])      # 数と一番長いものだけ
         kind = "見切れている" if m.group(2) == "ています" else "見切れる見込みの"
         return [f"{m.group(1)}で{kind}群: {len(items)}群 (最長 {name} 約 {mm:.1f} mm)"]
     return [s]
@@ -110,7 +110,7 @@ def _split_note(msg: str) -> list[str]:
 
 def run_plain(log: Log, cmd: list[str], timeout: int = 3600) -> None:
     """Q.run を通さない補助のコマンド (qiime tools export・biom convert)。失敗したら Q.run と同じ形でログに残して止める
-    (261019・点検 F131。以前は check=True で落ち、原因の stderr がログに残らなかった)。"""
+    (以前は check=True で落ち、原因の stderr がログに残らなかった)。"""
     t0 = datetime.now()
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -127,8 +127,8 @@ def run_plain(log: Log, cmd: list[str], timeout: int = 3600) -> None:
 
 
 def check_env(log: Log) -> None:
-    """QIIME 2 の版と R_HOME を確かめる。合わなければ原因と対処を示して止める (B-2)。
-    261015 決定 (E4b): env の名前ではなく QIIME 2 の版 (QIIME_VERSION.x)で判定する (別名の env・コンテナでも動くように)。"""
+    """QIIME 2 の版と R_HOME を確かめる。合わなければ原因と対処を示して止める。
+    env の名前ではなく QIIME 2 の版 (QIIME_VERSION.x)で判定する (別名の env・コンテナでも動くように)。"""
     import importlib.metadata as md
     lines = []
     try:
@@ -158,7 +158,7 @@ _R_CHECKED: list[str] | None = None
 
 def _check_r() -> list[str]:
     """env の R と、10 の #11・#12 (ANCOM-BC2) が使う R のパッケージ ANCOMBC・phyloseq があるかを起動時に確かめる
-    (無いと 01〜09 のあと 10 の #11 で初めて止まるため。261027)。結果は 1 回だけ調べて覚えておく。"""
+    (無いと 01〜09 のあと 10 の #11 で初めて止まるため)。結果は 1 回だけ調べて覚えておく。"""
     global _R_CHECKED
     if _R_CHECKED is not None:
         return _R_CHECKED
@@ -189,7 +189,7 @@ def env_label() -> str:
 
 
 def pipeline_label() -> str:
-    """開始の枠に出すパイプラインの版と実行した場所 (261102 決定・案 1)。
+    """開始の枠に出すパイプラインの版と実行した場所。
     VERSION が無くても止めない。更新のたびに図の版が増えないよう、図の版の判定 (VERSION_KEYS) には入れない。"""
     root = Path(__file__).resolve().parent.parent
     try:
@@ -200,7 +200,7 @@ def pipeline_label() -> str:
 
 
 def lib_versions() -> str:
-    """作図で使うライブラリの版 (開始の枠に 1 行。261021 決定・F202/F206 案 b)。"""
+    """作図で使うライブラリの版 (開始の枠に 1 行)。"""
     import subprocess
     import matplotlib
     import numpy
@@ -220,7 +220,7 @@ def lib_versions() -> str:
 
 
 def save_env_list(path: Path) -> str | None:
-    """env の全パッケージの一覧 (conda list --explicit) をファイルに残す (261021 決定・F202/F206 案 b)。
+    """env の全パッケージの一覧 (conda list --explicit) をファイルに残す。
     同じ種類の機械なら conda create --name <env> --file <このファイル> で同じ env を作り直せる。
     残せなかったときは理由を返す。"""
     import os
@@ -239,7 +239,7 @@ def save_env_list(path: Path) -> str | None:
 
 
 def _log_cmd(log: Log, cmd: list[str]) -> None:
-    """コマンドを「$ qiime <サブコマンド>」＋ オプションごとに 1 行 (字下げ 2)で書き、最後に空行 (260925 指定)。"""
+    """コマンドを「$ qiime <サブコマンド>」＋ オプションごとに 1 行 (字下げ 2)で書き、最後に空行。"""
     head, rest = [], list(cmd)
     while rest and not rest[0].startswith("--"):
         head.append(rest.pop(0))
@@ -260,7 +260,7 @@ def run(log: Log, step: str, n: int, total: int, name: str,
     """qiime を 1 回実行する。outputs が全部あればスキップ。
 
     戻り値: 実際に実行したら True、スキップしたら False。
-    [注意] 出力フォルダはここでは作らない。**各ステップの冒頭で明示的に作る** (アーカイブ準拠)。
+    [注意] 出力フォルダはここでは作らない。**各ステップの冒頭で明示的に作る** (以前の版と同じ)。
        `--output-dir` を使うコマンド (07)は「存在しないディレクトリ」を要求するため、暗黙の mkdir は事故になる。
     """
     if not force and outputs and all(o.exists() for o in outputs):
@@ -351,11 +351,11 @@ def run_measured(log: Log, step: str, n: int, total: int, name: str,
 def export_qzv(log: Log, step: str, n: int, total: int, name: str,
                qzv: Path, out_dir: Path, force: bool = False) -> bool:
     """qzv を out_dir に展開して、ブラウザで index.html を直接開けるようにする。
-    出力先の名前は呼び出し側が決める (規則は README「HTML フォルダの命名規則」)。"""
+    出力先の名前は呼び出し側が決める。"""
     if not force and out_dir.is_dir() and (out_dir / "index.html").exists():
         log.step(step, n, total, True, name, f"既存) {out_dir.name}")
         return False
-    log.step(step, n, total, False, name, out_dir.name)      # 既存のときと同じくフォルダ名を出す（260925 指示）
+    log.step(step, n, total, False, name, out_dir.name)      # 既存のときと同じくフォルダ名を出す
     return run(log, step, n, total, name, [out_dir / "index.html"], [
         "tools", "export", "--input-path", str(qzv), "--output-path", str(out_dir),
     ], force=True, quiet_head=True)
