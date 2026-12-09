@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """figures.py — Step 10 作図 (QIIME 2 解析の出力から図を描く)。
 
-設計の正本は ../README.md「作図パイプラインの設計」節。
-- 出力先は output/16S/figure/ver<N>/ (固定。260928 に 10_figures → figure)。ファイル名は「作図一覧の番号_図の名前」。
-- **版は設定から自動で決める** (260917 判断・案 B): 図の中身を変える設定 (grouping・comparison・stats・plotting と上流の条件 upstream。261014 E1b)が
+- 出力先は output/16S/figure/ver<N>/ (固定)。ファイル名は「作図一覧の番号_図の名前」。
+- **版は設定から自動で決める**: 図の中身を変える設定 (grouping・comparison・stats・plotting と上流の条件 upstream)が
   既存の版の settings.yaml と同じならその版に描き足し (図のフォルダがある番号は飛ばす)、どれとも違えば新しい版を作る。実行の途中で尋ねない。
-- 図のフォルダ (例 04_pcoa/)が版の中に既にあれば、その番号の図は飛ばす (260929 決定・案 A)。
-  描き直すときは、その図のフォルダか版のフォルダをゴミ箱へ移して実行する (--redraw・--force は 261015 に廃止)。描くときは検定も config の群設定から計算し直す (図と検定を一致させるため)。
+- 図のフォルダ (例 04_pcoa/)が版の中に既にあれば、その番号の図は飛ばす。
+  描き直すときは、その図のフォルダか版のフォルダをゴミ箱へ移して実行する (--redraw・--force は廃止)。描くときは検定も config の群設定から計算し直す (図と検定を一致させるため)。
 - 図 1 枚につき PDF・図の根拠の値 (.values.csv)・検定結果 (.stats.csv)・楕円 (.ellipses.csv)を出す。
-  **凡例・settings.yaml・名前の対応表 (taxa_names_<階級>.csv。261021) は ver<N>/00_info/、図は番号ごとのフォルダ (例 04_pcoa/)の直下に PDF・csv/ に CSV** (260928)。
+  **凡例・settings.yaml・名前の対応表 (taxa_names_<階級>.csv) は ver<N>/00_info/、図は番号ごとのフォルダ (例 04_pcoa/)の直下に PDF・csv/ に CSV**。
 """
 from __future__ import annotations
 
@@ -31,7 +30,7 @@ from .steps import merged, read_denoising_stats
 
 
 RULE = "-" * 65
-FILE_PATTERNS = {                     # 同じ図を指標・距離・階級ごとに描くときの見出しのファイル名（260925 ログ整理）
+FILE_PATTERNS = {                     # 同じ図を指標・距離・階級ごとに描くときの見出しのファイル名
     "#2 レアファクションカーブ": "02_rarefaction_<指標>.pdf",
     "#3 α多様性": "03_alpha_<指標>.pdf",
     "#4 PCoA PCo1×PCo2": "04_pcoa_<距離>.pdf",
@@ -45,14 +44,14 @@ FILE_PATTERNS = {                     # 同じ図を指標・距離・階級ご�
     "#9 ベン図 / UpSet": "09_venn_<階級>.pdf・09_upset_<階級>.pdf",
     "#10 タクソン別の棒": "10_taxon-bar/10_taxon-bar_<階級>_<タクソン>.pdf",
     "#11 ANCOM-BC": "11_ancombc_<階級>.pdf",
-    "#12 ANCOM-BC まとめ": "12_ancombc-summary_<階級>.pdf",   # 261019・F045・F088
+    "#12 ANCOM-BC まとめ": "12_ancombc-summary_<階級>.pdf",
 }
 
 
 class FigLog:
-    """Step 10 の記録を 09 以前と同じ形に整える (260925 決定)。
+    """Step 10 の記録を 09 以前と同じ形に整える。
     1 図 = 見出し 1 行 (指標・距離・階級ごとの繰り返しは 1 行にまとめる)＋ 要点 1 行 (sum() で集めて次の見出しの前に出す)。
-    細かい数値は CSV に任せて出さない。[注意]・[エラー]・[注記] の行だけはそのまま出す。 (版のフォルダの log.txt は 260928 に廃止。記録は logs/ にある)"""
+    細かい数値は CSV に任せて出さない。[注意]・[エラー]・[注記] の行だけはそのまま出す。 (版のフォルダの log.txt は廃止した。記録は logs/ にある)"""
 
     def __init__(self, base):
         self.base, self.lines, self.parts, self.n_warn = base, [], [], 0
@@ -64,13 +63,13 @@ class FigLog:
     def __call__(self, msg: str = "") -> None:
         if "[エラー]" in msg:
             self._out(msg)
-        elif "[注意]" in msg or "[注記]" in msg:            # 警告・[注記] は最後にまとめて出す（Log が集める。260927 決定）
+        elif "[注意]" in msg or "[注記]" in msg:            # 警告・[注記] は最後にまとめて出す（Log が集める）
             self.base(msg)
 
     def show(self, msg: str = "") -> None:        # 見出しのブロックなど、必ず出す行
         self._out(msg)
 
-    def sum(self, text: str) -> None:             # 要点は出さない（260925 指示: 細かい数値は CSV に任せる）
+    def sum(self, text: str) -> None:             # 要点は出さない（細かい数値は CSV に任せる）
         pass
 
     def flush(self) -> None:
@@ -96,13 +95,13 @@ class FigLog:
 
 def step10_figures(ctx: dict) -> None:
     import logging
-    logging.getLogger("fontTools").setLevel(logging.ERROR)   # PDF のフォント処理の無害なメッセージを出さない（260925）
+    logging.getLogger("fontTools").setLevel(logging.ERROR)   # PDF のフォント処理の無害なメッセージを出さない
     log = FigLog(ctx["log"])
     ctx = {**ctx, "log": log}
     out, cfg = ctx["out"], ctx["cfg"]
     log.head("10. Figures (作図)")
-    root = out.parent / "figure"                    # output/16S/figure/（260928 決定。out = output/16S/Qiime2）
-    root.mkdir(parents=True, exist_ok=True)       # ステップ冒頭で明示（アーカイブ準拠）
+    root = out.parent / "figure"                    # output/16S/figure/（out = output/16S/Qiime2）
+    root.mkdir(parents=True, exist_ok=True)       # ステップ冒頭で明示（以前の版と同じ）
     try:
         run = PC.switches(cfg)
         G = PC.Groups(cfg, PC.load_samples(out))
@@ -112,10 +111,10 @@ def step10_figures(ctx: dict) -> None:
         raise SystemExit(1)
     log.show(RULE)
     d, ver_text = resolve_version(root, cfg, log, _upstream(ctx))
-    info = d / "00_info"                                 # 凡例・settings.yaml（260928 決定）・名前の対応表 taxa_names_<階級>.csv（261021）
+    info = d / "00_info"                                 # 凡例・settings.yaml・名前の対応表 taxa_names_<階級>.csv
     nn = G.label.value_counts()
     excl_ids = set(pd.read_csv(out / "06_rarefaction" / "excluded_samples.tsv", sep="\t", dtype=str)["sample-id"])
-    na = G.label[~G.label.index.isin(list(excl_ids))].value_counts()   # 解析 (#1 以外) で使う n (261019・F039・F046)
+    na = G.label[~G.label.index.isin(list(excl_ids))].value_counts()   # 解析 (#1 以外) で使う n
     log.show(f"版          {ver_text}")
     log.show(f"群          {'Group × Subgroup' if G.use_subgroup else 'Group_name'} {len(G.order)} 群: "
              + ", ".join(f"{x} {int(nn.get(x, 0))}" + (f" (解析 {int(na.get(x, 0))})" if na.get(x, 0) != nn.get(x, 0) else "")
@@ -128,7 +127,7 @@ def step10_figures(ctx: dict) -> None:
         if note:
             log(f"  {note}")
 
-    if G.no_color:                                                   # 群の色なしでは群の凡例を出さない（261013 決定）
+    if G.no_color:                                                   # 群の色なしでは群の凡例を出さない
         pass
     else:
         PS.save_legend(info / "00_legend_group.pdf", G, log=log)              # 凡例は別ファイル（全図共通の群の凡例）
@@ -143,16 +142,16 @@ def step10_figures(ctx: dict) -> None:
     log.show(f"検体情報    00_info/sample_information.csv (解析した {n_si} 検体・リード数つき)")
     log.show(RULE)
 
-    total = 12                          # 図の番号は #1〜#12（#12 は 261007 追加）（#4 と #7 はそれぞれ 2 種類の図。260924 指示で番号を詰めた）
-    # 版のフォルダに図のフォルダが既にあれば、その番号の図は飛ばす（260929 決定・案 A）。描き直すときはフォルダをゴミ箱へ移して実行する（261015）。
+    total = 12                          # 図の番号は #1〜#12（#4 と #7 はそれぞれ 2 種類の図。番号を詰めた）
+    # 版のフォルダに図のフォルダが既にあれば、その番号の図は飛ばす。描き直すときはフォルダをゴミ箱へ移して実行する。
     # 判定は描き始める前のフォルダの有無で決める（#4・#6・#7 は 1 つのフォルダに 2 種類の図が入るため）
     existing = {k for k, v in FIG_DIRS.items() if (d / v).is_dir()}
-    # 1 つのフォルダに 2 種類の図が入る番号 (#4・#7) は、その図の PDF があるかで判定する (261016 決定・E9c・点検 F271・F287)。
+    # 1 つのフォルダに 2 種類の図が入る番号 (#4・#7) は、その図の PDF があるかで判定する。
     # 片方だけ描いたあとに pipeline.run でもう片方を ON にしても描かれるように。判定は描き始める前に決める
     pdf_exists = {pat: any((d / FIG_DIRS[pat[:2]]).glob(pat)) for pat in SHARED_FIG_PATTERNS}
 
     def no_color(num: int, title: str) -> bool:
-        """群の色なしで描かない図 (色だけで群を見分ける図。261013 決定)。"""
+        """群の色なしで描かない図 (色だけで群を見分ける図)。"""
         if G.no_color:
             log.step("10", num, total, True, title, "style.groups: none")
             log(f"  [注記] {title}: style.groups: none のため描きません (色だけで群を見分ける図のため)")
@@ -191,14 +190,14 @@ def step10_figures(ctx: dict) -> None:
         log.step("10", 4, total, True, "#4 PCoA 交差形式 PCo1〜4", "config の pipeline.run で OFF")
     if not run["permanova"]:
         log.step("10", 5, total, True, "#5 PERMANOVA / PERMDISP 行列", "config の pipeline.run で OFF (計算も省く)")
-    elif not done(5, "#5 PERMANOVA / PERMDISP 行列"):   # Subgroup を群にしても描く（260921 指示）
+    elif not done(5, "#5 PERMANOVA / PERMDISP 行列"):   # Subgroup を群にしても描く
         fig06_permanova(ctx, G, d, 5, total)
     if run["dendrogram"]:
         if not done(6, "#6 デンドログラム"):
             if not no_color(6, "#6 デンドログラム・検体ごと"):
                 fig07_dendrogram(ctx, G, d, 6, total)
-            fig07_dendrogram_group(ctx, G, d, 6, total)     # 群の平均の版（260921 追加。同じスイッチで出す）
-        else:                                              # 飛ばしたときも 2 種類の図をそれぞれ 1 行出す (261019・F256)
+            fig07_dendrogram_group(ctx, G, d, 6, total)     # 群の平均の版（同じスイッチで出す）
+        else:                                              # 飛ばしたときも 2 種類の図をそれぞれ 1 行出す
             done(6, "#6 デンドログラム・群の平均")
     else:
         log.step("10", 6, total, True, "#6 デンドログラム", "config の pipeline.run で OFF")
@@ -238,16 +237,16 @@ def step10_figures(ctx: dict) -> None:
 VERSION_KEYS = ["grouping", "style", "comparison", "stats", "plotting", "parent", "select", "upstream"]   # 図の中身を変える設定（pipeline.run は含めない）
 # grouping・style は書き方ではなく、各群に付く見た目で比べる (PC.canonical。2.0.0)。1.x の版の settings.yaml も
 # 2.0.0 の形に直してから比べるので、config を書き換えただけ (見た目が同じ) なら版は増えない
-# parent・select = 絞り込みの形 (イ) の親と選ぶ検体 (261026 決定・7-5)。通常の形ではどちらも none
-# upstream = 上流の条件（261014 決定・E1b 案 ウ）。config からではなく 01〜09 の条件と出力から作る（_upstream）
-# 261021: config の設定はすべて必須にした (書かないと 01 の前に止まる) ので、版を比べるときの既定値 (VERSION_DEFAULTS) は廃止した
+# parent・select = 絞り込みの形 (イ) の親と選ぶ検体。通常の形ではどちらも none
+# upstream = 上流の条件。config からではなく 01〜09 の条件と出力から作る（_upstream）
+# config の設定はすべて必須にした (書かないと 01 の前に止まる) ので、版を比べるときの既定値 (VERSION_DEFAULTS) は廃止した
 
 
 def _upstream(ctx: dict) -> dict:
-    """図の中身を変える上流の条件 (261014 決定・E1b 案 ウ)。違えば新しい版にする。"""
+    """図の中身を変える上流の条件。違えば新しい版にする。"""
     from .steps import runs_of
     cfg, out = ctx["cfg"], ctx["out"]
-    runs = runs_of(cfg)                              # ランごとの quality_control と exclude (261026 決定)
+    runs = runs_of(cfg)                              # ランごとの quality_control と exclude
     dv = cfg.get("diversity") or {}
     excl = pd.read_csv(out / "06_rarefaction" / "excluded_samples.tsv", sep="\t", dtype=str)
     return {"quality_control": {r["name"]: dict(r["qc"]) for r in runs},
@@ -263,7 +262,7 @@ def _upstream(ctx: dict) -> dict:
 def _settings(cfg: dict, upstream: dict | None = None) -> dict:
     st = {k: cfg[k] for k in VERSION_KEYS if k in cfg}
     # 見た目は書き方でなく各群に付く見た目で比べる。辞書の比較は並びを無視するので、
-    # サブグループの並び (凡例・#6・#7 の検体の並び) は canonical の subgroup_legend_order に別に残す (261021・C8 を 2.0.0 で移した)
+    # サブグループの並び (凡例・#6・#7 の検体の並び) は canonical の subgroup_legend_order に別に残す (2.0.0 で移した)
     st.update(PC.canonical(PC._check_grouping(cfg), PC._check_style(cfg)))
     if upstream is not None:
         st["upstream"] = upstream
@@ -290,7 +289,7 @@ def _upstream_diff(last: dict, cur: dict) -> str:
     if not a:
         return "上流の条件 (前の版には記録が無い)"
 
-    def flat(dct, pre=""):                          # 入れ子 (quality_control.<ラン>.trim_left_f) も 1 段ずつ開く (261026)
+    def flat(dct, pre=""):                          # 入れ子 (quality_control.<ラン>.trim_left_f) も 1 段ずつ開く
         res = {}
         for k, v in dct.items():
             if isinstance(v, dict):
@@ -298,7 +297,7 @@ def _upstream_diff(last: dict, cur: dict) -> str:
             else:
                 res[f"{pre}{k}"] = v
         return res
-    def fmt(v):                                       # リストは [ ] や ' ' を出さずに並べる (261023 決定に合わせる)
+    def fmt(v):                                       # リストは [ ] や ' ' を出さずに並べる
         return (", ".join(map(str, v)) or "なし") if isinstance(v, list) else v
     a, b = flat(a), flat(b)
     parts = []
@@ -309,7 +308,7 @@ def _upstream_diff(last: dict, cur: dict) -> str:
 
 
 def resolve_version(root: Path, cfg: dict, log, upstream: dict | None = None) -> tuple[Path, str]:
-    """設定から版を決め、その版のフォルダを返す (260917 判断・案 B)。
+    """設定から版を決め、その版のフォルダを返す。
     既存の ver<N>/00_info/settings.yaml と設定が同じ → その版に描き足す / どれとも違う → 新しい版。"""
     cur = _settings(cfg, upstream)
     versions = {}
@@ -324,7 +323,7 @@ def resolve_version(root: Path, cfg: dict, log, upstream: dict | None = None) ->
     same = [v for v, s in versions.items() if s == cur]
     if same:
         n = same[0]
-        text = f"ver{n} (既存の版と設定が同じ → この版に描き足す。図のフォルダがある番号は飛ばす)"   # 261019・F257
+        text = f"ver{n} (既存の版と設定が同じ → この版に描き足す。図のフォルダがある番号は飛ばす)"
     else:
         n = max(versions, default=0) + 1
         if versions:
@@ -337,7 +336,7 @@ def resolve_version(root: Path, cfg: dict, log, upstream: dict | None = None) ->
     d = root / f"ver{n}"
     (d / "00_info").mkdir(parents=True, exist_ok=True)
     header = ("# この版の作図に使った設定 (Step 10 が自動で書く。編集しない)\n"
-              "# 設定が同じなら同じ版に描き足し、違えば新しい版を作る (README「作図パイプラインの設計」)\n")
+              "# 設定が同じなら同じ版に描き足し、違えば新しい版を作る\n")
     (d / "00_info" / "settings.yaml").write_text(header + yaml.safe_dump(cur, allow_unicode=True, sort_keys=False),
                                      encoding="utf-8")
     return d, text
@@ -357,22 +356,22 @@ def _floor_of(ctx: dict) -> int:
 
 def _empty_groups(G, grp) -> list[str]:
     """全検体が下限未満で除外され、解析に使える検体が 1 つも残らなかった群 (config の並び順)。
-    #3・#7 群平均・#8・#10 では列を消さずに残し、その位置に「< 10,000 reads」と書く (261125 決定。それまでは列ごと消していた)。"""
+    #3・#7 群平均・#8・#10 では列を消さずに残し、その位置に「< 10,000 reads」と書く (以前は列ごと消していた)。"""
     have = set(grp)
     return [g for g in G.order if g not in have]
 
 
-FLOOR_NOTE_PAD_MM = 2.0   # 「< 10,000 reads」の書き出しの位置 = 軸の下端から 2 mm 上 (261125 決定)
+FLOOR_NOTE_PAD_MM = 2.0   # 「< 10,000 reads」の書き出しの位置 = 軸の下端から 2 mm 上
 
 
 def _floor_note(ax, x: float, floor: int) -> None:
-    """除外した検体・群の位置に、縦書きで「< 10,000 reads」 (N.D. は「未検出」と読まれるため使わない。260922・261125)。
-    軸の下端から FLOOR_NOTE_PAD_MM 上を書き出しにして、下から上へ書く (261125 決定。それまでは軸の高さの中央で、
+    """除外した検体・群の位置に、縦書きで「< 10,000 reads」 (N.D. は「未検出」と読まれるため使わない)。
+    軸の下端から FLOOR_NOTE_PAD_MM 上を書き出しにして、下から上へ書く (以前は軸の高さの中央で、
     上に引く有意差のブラケットと重なることがあった)。縦軸の範囲によらず、紙の上で同じ位置になる。"""
     from matplotlib.transforms import offset_copy
     tr = offset_copy(ax.get_xaxis_transform(), fig=ax.figure, y=FLOOR_NOTE_PAD_MM / 25.4 * 72, units="points")
     ax.text(x, 0, f"< {floor:,} reads", transform=tr, rotation=90, rotation_mode="anchor", ha="left",
-            va="center_baseline", fontsize=PS.FS_NOTE)   # 文字の下の余白（ディセンダ）の分だけ左に寄るので、ベースラインの中央でそろえる（260922）
+            va="center_baseline", fontsize=PS.FS_NOTE)   # 文字の下の余白（ディセンダ）の分だけ左に寄るので、ベースラインの中央でそろえる
 
 
 def _log_empty(log, empty: list[str], floor: int) -> None:
@@ -382,10 +381,10 @@ def _log_empty(log, empty: list[str], floor: int) -> None:
 
 
 def _warn_clipped(log, fig, texts, where: dict | None = None, verb: str = "見切れています") -> None:
-    """群名が紙の下か左から出ていれば [注意] を出す (260921 指示。261204 決定: 描いた図の位置で判定する。
-    それまでは群名の長さに隙間の推定値を足して判定しており、#5 では約 1.2 mm 厳しすぎた)。
+    """群名が紙の下か左から出ていれば [注意] を出す (描いた図の位置で判定する。
+    以前は群名の長さに隙間の推定値を足して判定しており、#5 では約 1.2 mm 厳しすぎた)。
     括弧の数値 = その群名を収めるのに要る余白。where ({"下": "#5 の", …})・verb は 01 の直後の見込み (predict_clipping) のときだけ使う。
-    where があるとき (= 見込み) は、その場でも出す (Q.Log の now=True。2.1.1・261207。最後の注記にも残る)。"""
+    where があるとき (= 見込み) は、その場でも出す (Q.Log の now=True。2.1.1。最後の注記にも残る)。"""
     for side, items in PS.clipped_labels(fig, texts).items():
         items = list(dict.fromkeys(items))             # 同じ名前が並ぶとき (サブグループ名だけの群名) は 1 回だけ
         if items:
@@ -399,17 +398,17 @@ def _warn_clipped(log, fig, texts, where: dict | None = None, verb: str = "見�
 
 
 def _band_labels(bx, y: float, pitch: float, labels: list[str]) -> list:
-    """色の帯の下に群名を 45° で書く (#6 群平均・#7・#8・#11 で共通。261204 にまとめた)。書いた文字を返す。"""
+    """色の帯の下に群名を 45° で書く (#6 群平均・#7・#8・#11 で共通)。書いた文字を返す。"""
     return [bx.text(i * pitch + pitch / 2 + 1.0, y - 1.0, lab, fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT,
                     ha="right", va="top", rotation_mode="anchor") for i, lab in enumerate(labels)]
 
 
 def _matrix_frame(Mg: int):
-    """#5 行列の図と軸 ((群数 − 1) × (群数 − 1) のマス。座標は mm。261204 に #5 から切り出した)。
+    """#5 行列の図と軸 ((群数 − 1) × (群数 − 1) のマス。座標は mm)。
     返り値: (fig, ax, fig_w, fig_h, step_mm, grid)"""
     step_mm = CELL_MM + CELL_GAP_MM
     grid = CELL_MM * Mg + CELL_GAP_MM * (Mg - 1)
-    # カラーバーは一番上のマスの右隣（1 マス分）。2 群（マス 1 つ）のときは右隣がマスの外なので図を広げる（260921）
+    # カラーバーは一番上のマスの右隣（1 マス分）。2 群（マス 1 つ）のときは右隣がマスの外なので図を広げる
     extra_w = step_mm if Mg == 1 else 0.0
     fig_w = PS.MARGIN_L + grid + extra_w + PS.MARGIN_R
     fig_h = PS.MARGIN_B + grid + PS.MARGIN_T
@@ -420,7 +419,7 @@ def _matrix_frame(Mg: int):
 
 def _matrix_labels(ax, order: list[str], centers: list[float]) -> list:
     """#5 行列の群名 (下 = 列 = 最後の群を除く・左 = 行 = 最初の群を除く。どちらも 45°・目盛の線は描かない)。
-    261204 にまとめた。書いた文字 (下と左) を返す。"""
+    書いた文字 (下と左) を返す。"""
     ax.set_xticks(centers)
     bottom = ax.set_xticklabels(order[:-1], fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT, ha="right",
                                 rotation_mode="anchor")
@@ -432,11 +431,11 @@ def _matrix_labels(ax, order: list[str], centers: list[float]) -> list:
 
 
 def predict_clipping(cfg: dict, out: Path, log) -> None:
-    """01 の直後に、群名が図で見切れる見込みを知らせる (261204 決定。数時間の計算のあとで初めて分かるのを避けるため)。
+    """01 の直後に、群名が図で見切れる見込みを知らせる (数時間の計算のあとで初めて分かるのを避けるため)。
     作図と同じ群名の書き方 (PS.group_xticklabels・_band_labels・_matrix_labels) で試しの図を組み、
     同じ判定 (PS.clipped_labels) で測る。図には残さない。
-    文は画面とログにその場で出し、最後の注記にも残す (2.1.1・261207。2.0.1 では最後の注記にしか出ていなかった)。
-    群の設定に誤りがあれば何も出さずに戻る (止めるのは今までどおり 10。261204 本人決定)。
+    文は画面とログにその場で出し、最後の注記にも残す (2.1.1。2.0.1 では最後の注記にしか出ていなかった)。
+    群の設定に誤りがあれば何も出さずに戻る (止めるのは今までどおり 10)。
     色の帯の図の左は #7 の位置で測る (#8・#11 は軸がもっと右にあり、#6 群平均は木の順に並ぶので、左は #7 と違う)。"""
     try:
         G = PC.Groups(cfg, PC.load_samples(out))
@@ -447,7 +446,7 @@ def predict_clipping(cfg: dict, out: Path, log) -> None:
     # 目盛ありの横軸 (#1・#3・#9 UpSet・#10。#1・#3 と同じ目盛の長さ・同じ横軸の範囲)
     fig, ax = PS.group_axes(len(shown))
     texts = PS.group_xticklabels(ax, shown)
-    ax.set_xlim(-0.5, len(shown) - 0.5)            # 範囲を書かないと、一番左の群が軸の端に寄って左を 4 mm 厳しく測る (261204 の試験で確認)
+    ax.set_xlim(-0.5, len(shown) - 0.5)            # 範囲を書かないと、一番左の群が軸の端に寄って左を 4 mm 厳しく測る (試験で確認)
     ax.tick_params(axis="x", length=plt.rcParams["ytick.major.size"], width=plt.rcParams["axes.linewidth"])
     _warn_clipped(log, fig, texts, {"下": "#1・#3・#9・#10 の", "左": "#1・#3・#9・#10 の"}, "見切れる見込みです")
     plt.close(fig)
@@ -480,14 +479,14 @@ SHARED_FIG_PATTERNS = ("04_pcoa_*.pdf", "04_pcoa-matrix_*.pdf", "07_stacked-grou
 
 
 def _fig_dir(d: Path, name: str) -> Path:
-    """図の番号ごとのフォルダ (260928 決定: 同じ番号の図は同じフォルダ。PDF はこの直下、CSV は csv/)。"""
+    """図の番号ごとのフォルダ (同じ番号の図は同じフォルダ。PDF はこの直下、CSV は csv/)。"""
     sub = d / FIG_DIRS[name[:2]]
     sub.mkdir(exist_ok=True)
     return sub
 
 
 def _csv_dir(d: Path, name: str) -> Path:
-    """CSV は図のフォルダの中の csv/ (260928 決定)。"""
+    """CSV は図のフォルダの中の csv/。"""
     sub = _fig_dir(d, name) / "csv"
     sub.mkdir(exist_ok=True)
     return sub
@@ -514,13 +513,13 @@ def _tops(data: list) -> list[float]:
 def _ylim_for(G, res: dict, data: list) -> tuple[float, float, float]:
     """データ範囲 (平均 + SD を含む)と有意差の数から y 軸を決める (ブラケットは段数、対照群との星は 1 段ぶん確保)。"""
     allv = np.concatenate([x for x in data if len(x)] + [np.array([t for t in _tops(data) if np.isfinite(t)])])
-    levels = len(_sig_items(G, res))                 # どの方法もブラケットを段に積む（261009 決定）。「n < 3」の印も 1 段
+    levels = len(_sig_items(G, res))                 # どの方法もブラケットを段に積む。「n < 3」の印も 1 段
     return PS.choose_ylim(float(allv.min()), float(allv.max()), levels)
 
 
 def _draw_significance(ax, G, res: dict, xpos: dict, data: list, lo: float, hi: float, order: list | None = None) -> float:
-    """order = data の並び (None なら G.order)。#10 の検定は検体の残った群だけで行うので、その並びを渡す (261019・F183・F234)。
-    横位置は xpos で決まる: #10 は n = 0 の群の列を空けるので、残った群の番号 → 図の列の位置を xpos に入れて渡す (261125)。"""
+    """order = data の並び (None なら G.order)。#10 の検定は検体の残った群だけで行うので、その並びを渡す。
+    横位置は xpos で決まる: #10 は n = 0 の群の列を空けるので、残った群の番号 → 図の列の位置を xpos に入れて渡す。"""
     order = list(G.order) if order is None else list(order)
     idx = {g: i for i, g in enumerate(order)}
     tops = {g: (t if np.isfinite(t) else lo) for g, t in zip(order, _tops(data))}
@@ -532,9 +531,9 @@ def _draw_significance(ax, G, res: dict, xpos: dict, data: list, lo: float, hi: 
 def _sig_items(G, res: dict) -> list:
     """ブラケットに描くもの: (群 A, 群 B, 文字, 線を引くか)。
     tukey = 有意な全ペア、dunnett = 対照群と各群、welch = 2 群の 1 組。どれもブラケットで結ぶ
-    (261009 決定。それまで dunnett は群の上に星だけだった)。
+    (以前は dunnett は群の上に星だけだった)。
     検定から外した群 (n < stats.min_n)は線を引かず、どの方法でもその群の真上に「n < 3」とだけ書く
-    (ブラケットの最下段と同じ高さ。261009 決定)。"""
+    (ブラケットの最下段と同じ高さ)。"""
     items = [(r["groupA"], r["groupB"], PS.p_stars(r["p"]), True) for r in res["rows"] if PS.p_stars(r["p"])]
     label = f"n < {res.get('min_n', 2)}"
     return items + [(g, g, label, False) for g in res["skipped"]]
@@ -542,9 +541,9 @@ def _sig_items(G, res: dict) -> list:
 
 # ============================================================ #1
 def fig01_read_depth(ctx: dict, G, d: Path, n: int, total: int) -> None:
-    """#1 最終リード数と sampling depth (260917 決定)。
+    """#1 最終リード数と sampling depth。
     縦軸 = キメラ除去後に残ったリード数。depth (破線)と下限 floor (点線)を引き、
-    rarefaction で除外された検体は白抜き。検定は stats.method に従い、除外された検体も含める (260917 決定)。"""
+    rarefaction で除外された検体は白抜き。検定は stats.method に従い、除外された検体も含める。"""
     log, out, cfg = ctx["log"], ctx["out"], ctx["cfg"]
     name = "01_read-depth"
     log.step("10", n, total, False, "#1 最終リード数と sampling depth", f"{name}.pdf")
@@ -567,23 +566,23 @@ def fig01_read_depth(ctx: dict, G, d: Path, n: int, total: int) -> None:
     col = "non-chimeric"
     data = [t.loc[t.group == g, col].to_numpy(float) for g in G.order]
     hollow = [t.loc[t.group == g, "excluded"].to_numpy() for g in G.order]
-    labels = _shown_labels(G)                     # 群名に n 数は併記しない（260917 指示・全図共通。n は values.csv とログに残す）
+    labels = _shown_labels(G)                     # 群名に n 数は併記しない（全図共通。n は values.csv とログに残す）
 
     fig, ax, xpos = PS.box_panel(labels, "Non-chimeric reads")
     PS.dots_mean_sd(ax, data, [G.color[g] for g in G.order], hollow, [G.look[g] for g in G.order])
-    ax.axhline(depth, color="#999999", lw=0.7, ls=(0, (4, 2)), zorder=0)   # 破線と注記は #999999（260921 指示）
+    ax.axhline(depth, color="#999999", lw=0.7, ls=(0, (4, 2)), zorder=0)   # 破線と注記は #999999
     ax.axhline(floor, color="#999999", lw=0.6, ls=(0, (1, 2)), zorder=0)
 
     res = GS.compare(dict(zip(G.order, data)), G.order, G.method, G.control, G.min_n)
     lo, hi, step = _ylim_for(G, res, data)
     ax.set_ylim(lo, hi)
     hi = _draw_significance(ax, G, res, xpos, data, lo, hi)
-    lo, hi = PS.fixed_ticks(ax, lo, hi)               # 目盛 5 個（260924 決定）
-    PS.keep_brackets(ax)                         # 伸ばした軸でも、ブラケットは描いたときの見た目のまま (261020・F122)
+    lo, hi = PS.fixed_ticks(ax, lo, hi)               # 目盛 5 個
+    PS.keep_brackets(ax)                         # 伸ばした軸でも、ブラケットは描いたときの見た目のまま
     ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v / 1000:g}k" if v else "0"))
-    # 注記は depth だけ、破線の下・左端に書く（260921 指示。floor の数値は書かない＝点線だけ残す）
+    # 注記は depth だけ、破線の下・左端に書く（floor の数値は書かない＝点線だけ残す）
     ax.annotate(f"depth {depth:,}", xy=(-0.45, depth), xytext=(0, -2.5), textcoords="offset points",
-                fontsize=PS.FS_NOTE, va="top", ha="left", color="#999999")   # 破線から 2.5 pt 下げる（260921 指示）
+                fontsize=PS.FS_NOTE, va="top", ha="left", color="#999999")   # 破線から 2.5 pt 下げる
     _warn_clipped(log, fig, ax.get_xticklabels())
     fig.savefig(_fig_dir(d, name) / f"{name}.pdf")
     matplotlib.pyplot.close(fig)
@@ -607,7 +606,7 @@ def fig01_read_depth(ctx: dict, G, d: Path, n: int, total: int) -> None:
 
 
 # ============================================================ #2
-# 指標の表示名の単一正本（260921 決定）。ファイル名は QIIME 2 の名前のまま、図に出す名前だけをここで決める。
+# 指標の表示名の単一正本。ファイル名は QIIME 2 の名前のまま、図に出す名前だけをここで決める。
 # 人名・手法名（Shannon・Faith・Pielou・Jaccard・Bray–Curtis・UniFrac）は大文字、それ以外は文頭だけ大文字。
 # Bray–Curtis はエンダッシュ（2 人の人名）。
 METRIC_LABEL = {
@@ -620,7 +619,7 @@ RAREFACTION_METRICS = [(m, METRIC_LABEL[m]) for m in ("observed_features", "shan
 
 
 def fig02_rarefaction(ctx: dict, G, d: Path, n: int, total: int) -> None:
-    """#2 レアファクションカーブ (260917 決定・案 A)。
+    """#2 レアファクションカーブ。
     群の平均 ± SD を 1 指標 1 枚 (observed_features・shannon・faith_pd)。検定は付けない。
     値は Step 06 の alpha-rarefaction (Qiime2/HTML_06_alpha-rarefaction.qzv/<指標>.csv)。
     各深さの 10 反復を検体ごとに平均してから、群で平均・SD を取る。
@@ -636,7 +635,7 @@ def fig02_rarefaction(ctx: dict, G, d: Path, n: int, total: int) -> None:
         depths = sorted({int(re.search(r"depth-(\d+)_", c).group(1)) for c in t.columns})
         per = pd.DataFrame({dp: t[[c for c in t.columns if c.startswith(f"depth-{dp}_")]].mean(axis=1)
                             for dp in depths})                       # 検体ごとに反復を平均
-        per = per.drop(index=list(excl), errors="ignore")       # 除外した検体を明示的に外す (261019・F181・F215。リードが残っていても)
+        per = per.drop(index=list(excl), errors="ignore")       # 除外した検体を明示的に外す (リードが残っていても)
         per = per.dropna(how="all")
         unknown = sorted(set(per.index) - set(G.label_by_newid.index))
         if unknown:
@@ -648,8 +647,8 @@ def fig02_rarefaction(ctx: dict, G, d: Path, n: int, total: int) -> None:
             raise SystemExit(1)
         grp = per.index.map(G.label_by_newid)
 
-        labels = list(G.order)                    # 群名に n 数は併記しない（260917 指示・全図共通）
-        units = int(np.ceil(depths[-1] / PS.READS_PER_UNIT))          # 横幅 = 5,000 リード 16 mm × 区間の数（260929）
+        labels = list(G.order)                    # 群名に n 数は併記しない（全図共通）
+        units = int(np.ceil(depths[-1] / PS.READS_PER_UNIT))          # 横幅 = 5,000 リード 16 mm × 区間の数
         xmax = units * PS.READS_PER_UNIT
         fig, ax = PS.fixed_axes(units * PS.MM_PER_UNIT)
         rows = []
@@ -667,7 +666,7 @@ def fig02_rarefaction(ctx: dict, G, d: Path, n: int, total: int) -> None:
         ax.set_xlim(0, xmax)
         ax.xaxis.set_major_locator(matplotlib.ticker.MultipleLocator(PS.READS_PER_UNIT))
         top = pd.DataFrame(rows).eval("mean + sd").max()
-        PS.fixed_ticks(ax, 0, float(top))                              # 縦軸は目盛 5 個（規約・260929 に #2 にも適用）
+        PS.fixed_ticks(ax, 0, float(top))                              # 縦軸は目盛 5 個（規約。#2 にも適用）
         ax.set_xlabel("Sequencing depth (reads)")
         ax.set_ylabel(ylabel)
         ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v / 1000:g}k" if v else "0"))
@@ -687,7 +686,7 @@ ALPHA_METRICS = [(m, METRIC_LABEL[m]) for m in ("observed_features", "shannon", 
 
 
 def _log_skipped(log, res: dict) -> None:
-    """検定から外した群を注記に回す ([注記] は注記に集める印。最後の注記では印を外して出る。[注意] は使わない。261009 決定)。"""
+    """検定から外した群を注記に回す ([注記] は注記に集める印。最後の注記では印を外して出る。[注意] は使わない)。"""
     if res["skipped"]:
         n = {r["groupA"]: r["n_A"] for r in res["rows"]} | {r["groupB"]: r["n_B"] for r in res["rows"]}
         log(f"  [注記] n < {res['min_n']} のため検定から外した群があります: "
@@ -723,12 +722,12 @@ def fig03_alpha(ctx: dict, G, d: Path, n: int, total: int) -> None:
             log(f"  [エラー] 検体数が合いません: {len(v)} ≠ 全検体 {len(G.label_by_newid)} − 除外 {len(excl)} = {expect}")
             raise SystemExit(1)
         grp = v.index.map(G.label_by_newid)
-        order = [g for g in G.order if (grp == g).any()]   # 検定に使う群。全検体が除外された群 (n = 0)は検定から外す。1 ≤ n < 3 は残して「n < 3」(261020 決定)
+        order = [g for g in G.order if (grp == g).any()]   # 検定に使う群。全検体が除外された群 (n = 0)は検定から外す。1 ≤ n < 3 は残して「n < 3」
         data = [v[grp == g].to_numpy(float) for g in order]
-        empty = _empty_groups(G, grp)             # n = 0 の群。図では列を残して「< 10,000 reads」(261125 決定)
+        empty = _empty_groups(G, grp)             # n = 0 の群。図では列を残して「< 10,000 reads」
         shown = list(G.order)                     # 図に並べる群 (n = 0 の群も含む)
         shown_data = [v[grp == g].to_numpy(float) for g in shown]
-        labels = _shown_labels(G, shown)          # 群名に n 数は併記しない（260917 指示・全図共通）
+        labels = _shown_labels(G, shown)          # 群名に n 数は併記しない（全図共通）
 
         if k == 1:
             _log_empty(log, empty, _floor_of(ctx))
@@ -738,8 +737,8 @@ def fig03_alpha(ctx: dict, G, d: Path, n: int, total: int) -> None:
         lo, hi, step = _ylim_for(G, res, shown_data)
         ax.set_ylim(lo, hi)
         hi = _draw_significance(ax, G, res, xpos, shown_data, lo, hi, shown)
-        lo, hi = PS.fixed_ticks(ax, lo, hi)           # 目盛 5 個（260924 決定）
-        PS.keep_brackets(ax)                         # 伸ばした軸でも、ブラケットは描いたときの見た目のまま (261020・F122)
+        lo, hi = PS.fixed_ticks(ax, lo, hi)           # 目盛 5 個
+        PS.keep_brackets(ax)                         # 伸ばした軸でも、ブラケットは描いたときの見た目のまま
         for g in empty:                               # 軸の下端から縦書き
             _floor_note(ax, shown.index(g), _floor_of(ctx))
         if k == 1:                                    # 群名は 4 枚とも同じなので 1 回だけ
@@ -775,7 +774,7 @@ def _scatter_panel(ax, G, x, y, grp, sub, markers, present_subs) -> list[dict]:
     ells = []
     for g in G.order:
         m = np.asarray(grp == g)
-        if not m.any():                                # 全検体が除外された群 (n = 0)は外す (261020 決定)
+        if not m.any():                                # 全検体が除外された群 (n = 0)は外す
             continue
         e = PS.data_ellipse(x[m], y[m])
         if e is not None:
@@ -815,7 +814,7 @@ def _log_ellipses(log, ells: list[dict]) -> None:
 
 
 def fig04_pcoa(ctx: dict, G, d: Path, n: int, total: int) -> None:
-    """#4 PCoA PCo1×PCo2 (4 距離 × 1 枚)。散布図の規約 (260921 確定)に従う:
+    """#4 PCoA PCo1×PCo2 (4 距離 × 1 枚)。散布図の規約に従う:
     軸 48 × 48 mm・縦横の縮尺をそろえ**原点を中心**にする (範囲は点だけで決め、楕円ははみ出してよい)・目盛 9 pt / 軸ラベル 10 pt・原点の線 #DDDDDD 0.5 pt・点 14・
     **群ごとに 95% データ楕円** (χ² 近似・半径 2.45 SD で一定)・上余白に指標名のタイトル・凡例は別ファイル。
     色 = Group_name・記号 = サブグループ (config の style.subgroups を書いたとき) か群の記号 (style.groups の marker)。検定は付けない。"""
@@ -831,7 +830,7 @@ def fig04_pcoa(ctx: dict, G, d: Path, n: int, total: int) -> None:
 
         fig, ax = PS.fixed_axes(PS.SCATTER_AX_MM, PS.SCATTER_AX_MM)
         ells = _scatter_panel(ax, G, x, y, grp, sub, markers, present_subs)
-        lim = max(np.abs(x).max(), np.abs(y).max()) * 1.08   # 原点中心・範囲は点だけで決める（楕円ははみ出してよい。260921 案 a）
+        lim = max(np.abs(x).max(), np.abs(y).max()) * 1.08   # 原点中心・範囲は点だけで決める（楕円ははみ出してよい）
         ax.set_xlim(-lim, lim)
         ax.set_ylim(-lim, lim)
         ticks = PS.symmetric_ticks(lim)
@@ -885,7 +884,7 @@ def fig05_pcoa_matrix(ctx: dict, G, d: Path, n: int, total: int) -> None:
                                       markers, present_subs)
                 all_ells += [dict(pair=f"PCo{xi + 1}xPCo{yi + 1}", **e) for e in ells]
                 axes.append((ax, r, c, xi, yi))
-        lim = max(extents) * 1.08                 # 範囲は点だけで決める（楕円ははみ出してよい。260921 案 a）
+        lim = max(extents) * 1.08                 # 範囲は点だけで決める（楕円ははみ出してよい）
         ticks = PS.symmetric_ticks(lim)
         for ax, r, c, xi, yi in axes:
             ax.set_xlim(-lim, lim)
@@ -918,8 +917,8 @@ def fig05_pcoa_matrix(ctx: dict, G, d: Path, n: int, total: int) -> None:
 
 # ============================================================ #5
 NPERM = 999
-PERM_SEED = 0          # 置換検定の乱数の種（固定。同じ入力から必ず同じ q が出るように。260917 決定）
-CELL_MM = PS.SCATTER_AX_MM   # 行列の 1 マス（交差形式の PCoA #4 と同じ 48 mm。260921 決定・260923 に 46 → 48）
+PERM_SEED = 0          # 置換検定の乱数の種（固定。同じ入力から必ず同じ q が出るように）
+CELL_MM = PS.SCATTER_AX_MM   # 行列の 1 マス（交差形式の PCoA #4 と同じ 48 mm。以前は 46 mm）
 CELL_GAP_MM = 4        # マスのあいだ（#4 と同じ 4 mm）
 
 
@@ -938,8 +937,8 @@ def _qfmt(q: float) -> str:
 
 
 def fig06_permanova(ctx: dict, G, d: Path, n: int, total: int) -> None:
-    """#5 PERMANOVA / PERMDISP 行列 (4 距離 × 1 枚。260917 決定・260921 に新しいレイアウト規則を適用)。
-    ペアごとに PERMANOVA (位置の差)と PERMDISP (ばらつきの差)を scikit-bio で計算する (案 P)。
+    """#5 PERMANOVA / PERMDISP 行列 (4 距離 × 1 枚)。
+    ペアごとに PERMANOVA (位置の差)と PERMDISP (ばらつきの差)を scikit-bio で計算する。
     置換 999 回・乱数の種を固定・BH 補正は検定ごとに全ペアの中で行う。R² = F / (F + (N − 2))。
     図: 左下の三角形 (群数 − 1) × (群数 − 1)。色 = PERMANOVA の R² (viridis の 0〜95%・0〜1 固定)、マスの中 =
     PERMANOVA の q と PERMDISP の q。星は使わない。図の中に注記は書かない (CSV とログに残す)。"""
@@ -954,17 +953,17 @@ def fig06_permanova(ctx: dict, G, d: Path, n: int, total: int) -> None:
     log, out = ctx["log"], ctx["out"]
     excl = set(pd.read_csv(out / "06_rarefaction" / "excluded_samples.tsv", sep="\t", dtype=str)["newID"])
     left = set(G.label_by_newid[[s for s in G.label_by_newid.index if s not in excl]])
-    order = [g for g in G.order if g in left]          # 全検体が除外された群は組を作らない (261019・F234)
+    order = [g for g in G.order if g in left]          # 全検体が除外された群は組を作らない
     Mg = len(order) - 1
     if Mg < 1:
         log.step("10", n, total, True, "#5 PERMANOVA / PERMDISP 行列", "群が 1 つしかないため比較できない")
         return
-    cmap, norm = PS.viridis(), Normalize(0, 1)            # viridis の 0〜95%（全図共通・261009）
+    cmap, norm = PS.viridis(), Normalize(0, 1)            # viridis の 0〜95%（全図共通）
     idx = {g: i for i, g in enumerate(order)}
     for k, (dist, title) in enumerate(DISTANCES, 1):
         name = f"05_permanova_{dist}"
         log.step("10", n, total, False, f"#5 PERMANOVA / PERMDISP 行列 ({k}/{len(DISTANCES)})", f"{name}.pdf")
-        if k == 1 and G.use_subgroup:                  # 見出しの後に出す（注記が #5 の下にまとまるように。260928）
+        if k == 1 and G.use_subgroup:                  # 見出しの後に出す（注記が #5 の下にまとまるように）
             npair = len(G.order) * (len(G.order) - 1) // 2
             log(f"  [注記] use_subgroup: true ({len(G.order)} 群・{npair} ペア) のため、計算に時間がかかり、図も大きくなります")
         t0 = time.time()
@@ -980,7 +979,7 @@ def fig06_permanova(ctx: dict, G, d: Path, n: int, total: int) -> None:
             keep = [s for s, g in zip(D.index, grp) if g in (a, b)]
             labs = [g for g in grp if g in (a, b)]
             na, nb = labs.count(a), labs.count(b)
-            # 検定しない組（261009 決定・D2d）: n < stats.min_n の群を含む組は計算しない。
+            # 検定しない組: n < stats.min_n の群を含む組は計算しない。
             # 並べ替えで取りうる最小の p（= 1 / 区別できる分け方の数。両群が同じ数なら分け方は半分）が 0.05 を超える組は、
             # どれだけ差があっても有意になれないので「not testable」として q の計算から外す（R² は色として描く）
             if na < G.min_n or nb < G.min_n:
@@ -991,7 +990,7 @@ def fig06_permanova(ctx: dict, G, d: Path, n: int, total: int) -> None:
             ways = math.comb(na + nb, na) // (2 if na == nb else 1)
             min_p = 1.0 / ways
             sub = dm.filter(keep)
-            with warnings.catch_warnings():        # scikit-bio の内部 PCoA の警告 (負の固有値・全次元の計算) は出さない。以前と同じ (261021 決定・F048 案 b)
+            with warnings.catch_warnings():        # scikit-bio の内部 PCoA の警告 (負の固有値・全次元の計算) は出さない。以前と同じ
                 warnings.simplefilter("ignore")
                 pa = permanova(sub, labs, permutations=NPERM, seed=PERM_SEED)
                 pdp = permdisp(sub, labs, permutations=NPERM, seed=PERM_SEED)
@@ -1019,9 +1018,9 @@ def fig06_permanova(ctx: dict, G, d: Path, n: int, total: int) -> None:
                 face, tc, txt = "#DDDDDD", PS.GREY, r.reason
             else:
                 v = norm(r.R2)
-                face, tc = cmap(v), "white"                # マスの中の文字は白（全図共通・261009）
+                face, tc = cmap(v), "white"                # マスの中の文字は白（全図共通）
                 txt = (f"PERMANOVA\n{_qfmt(r.permanova_q)}\n\nPERMDISP\n{_qfmt(r.permdisp_q)}" if r.testable
-                       else f"not testable\n(min p = {r.min_p:.2f})")      # 図の中は英語（261009 決定・案 a）
+                       else f"not testable\n(min p = {r.min_p:.2f})")      # 図の中は英語
             ax.add_patch(Rectangle((c * step_mm, rr * step_mm), CELL_MM, CELL_MM, facecolor=face, lw=0))
             ax.text(c * step_mm + CELL_MM / 2, rr * step_mm + CELL_MM / 2, txt,
                     ha="center", va="center", fontsize=PS.FS_CELL, color=tc, linespacing=1.15)
@@ -1033,7 +1032,7 @@ def fig06_permanova(ctx: dict, G, d: Path, n: int, total: int) -> None:
         centers = [k * step_mm + CELL_MM / 2 for k in range(Mg)]
         _warn_clipped(log, fig, _matrix_labels(ax, order, centers))
         ax.set_title(title, fontsize=PS.TITLE_FS, loc="left", pad=2)
-        # カラーバーは一番上のマスの右隣に、横向き・1 マス分の幅で置く（縦はそのマスの中央。260921 決定）
+        # カラーバーは一番上のマスの右隣に、横向き・1 マス分の幅で置く（縦はそのマスの中央）
         cb_w = CELL_MM
         cb_x = PS.MARGIN_L + step_mm
         cb_y = PS.MARGIN_B + grid - CELL_MM / 2 - 1.5
@@ -1063,17 +1062,17 @@ def fig06_permanova(ctx: dict, G, d: Path, n: int, total: int) -> None:
     log(f"  置換 {NPERM} 回・種 {PERM_SEED}・BH (検定ごと)・scikit-bio {skbio.__version__} (permanova / permdisp)")
 
 
-LEAF_MM = 4            # 1 検体 = 4 mm（#6 検体版・#7 共通。260922 決定: 3 mm → 4 mm。群 8 mm = 検体 2 本分・記号に余裕 (260922 時点は番号も)。検体が 130 個なら約 520 mm）
+LEAF_MM = 4            # 1 検体 = 4 mm（#6 検体版・#7 共通。3 mm から 4 mm にした。群 8 mm = 検体 2 本分・記号に余裕。検体が 130 個なら約 520 mm）
 BAND_MM, BAND_GAP_MM = 3.0, 0.5   # 葉の下: 群の色の帯 → サブグループの記号 → 検体名 (45°)
 BAND_EDGE_LW = 0.4                 # 斜線の帯の外枠 (白地の帯の形が分かるように。塗りの帯には外枠なし。2.0.0)
-# 葉の下の文字は検体名 (newID) を 45° (261022 決定。それまでは群の中の番号を 0°)。下の余白は広げず、長い名前は見切れてよい
+# 葉の下の文字は検体名 (newID) を 45° (以前は群の中の番号を 0°)。下の余白は広げず、長い名前は見切れてよい
 
 
 def fig07_dendrogram(ctx: dict, G, d: Path, n: int, total: int) -> None:
-    """#6 デンドログラム (4 距離 × 1 枚。260921 決定)。
+    """#6 デンドログラム (4 距離 × 1 枚)。
     UPGMA (average)で距離行列をそのまま木にする (Ward はユークリッド距離が前提なので使わない)。
-    縦向き・葉は下・葉 1 つ 4 mm・縦軸は距離の目盛を出す。cophenetic 相関は出さない (決定)。
-    葉の下: 群の色の帯 → サブグループの記号 (config の style.subgroups を書いたとき。#4 と同じ記号) → 検体名 45° (261022。見切れてよい)。
+    縦向き・葉は下・葉 1 つ 4 mm・縦軸は距離の目盛を出す。cophenetic 相関は出さない。
+    葉の下: 群の色の帯 → サブグループの記号 (config の style.subgroups を書いたとき。#4 と同じ記号) → 検体名 45° (見切れてよい)。
     凡例は既存の 00_legend_group-subgroup.pdf を使う。"""
     from matplotlib.patches import Rectangle
     from scipy.cluster.hierarchy import dendrogram, linkage
@@ -1100,7 +1099,7 @@ def fig07_dendrogram(ctx: dict, G, d: Path, n: int, total: int) -> None:
         for sp in ("top", "right", "bottom"):
             ax.spines[sp].set_visible(False)
         ax.set_xlim(0, N * 10)
-        PS.fixed_ticks(ax, 0, float(Z[:, 2].max()))   # 目盛 5 個（260924 決定）
+        PS.fixed_ticks(ax, 0, float(Z[:, 2].max()))   # 目盛 5 個
         ax.set_xticks([])
         ax.set_ylabel("Distance (UPGMA)")
         ax.set_title(title, fontsize=PS.TITLE_FS, loc="left", pad=2)
@@ -1124,7 +1123,7 @@ def fig07_dendrogram(ctx: dict, G, d: Path, n: int, total: int) -> None:
             y -= 1.0
         for i, s in enumerate(leaves):
             bx.text(i * LEAF_MM + LEAF_MM / 2, y, s, fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT, rotation_mode="anchor",
-                    ha="right", va="top")   # 検体名 45° (261022 決定。見切れてよい)
+                    ha="right", va="top")   # 検体名 45° (見切れてよい)
         fig.savefig(_fig_dir(d, name) / f"{name}.pdf")
         matplotlib.pyplot.close(fig)
 
@@ -1132,7 +1131,7 @@ def fig07_dendrogram(ctx: dict, G, d: Path, n: int, total: int) -> None:
         pd.DataFrame({"leaf_order": range(1, N + 1), "sample": leaves,
                       "group": [G.group_by_newid[s] for s in leaves],
                       "subgroup": [G.subgroup_by_newid[s] for s in leaves],
-                      "label": [G.label_by_newid[s] for s in leaves]}).to_csv(cd / f"{name}.leaves.csv", index=False)   # label = 図の色帯の単位 (261020・F252)
+                      "label": [G.label_by_newid[s] for s in leaves]}).to_csv(cd / f"{name}.leaves.csv", index=False)   # label = 図の色帯の単位
         pd.DataFrame(Z, columns=["child1", "child2", "height", "n_samples"]).assign(
             method="average (UPGMA)").to_csv(cd / f"{name}.linkage.csv", index=False)
         log.sum(f"検体 {N}")
@@ -1140,12 +1139,12 @@ def fig07_dendrogram(ctx: dict, G, d: Path, n: int, total: int) -> None:
 
 
 def fig07_dendrogram_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
-    """#6 デンドログラム (群の平均・4 距離 × 1 枚。260921 追加)。検体版とは別に出す。
-    群間の距離 = 群の中心どうしの距離 (PCoA の空間での重心間の距離。PERMANOVA と同じ考え方) → UPGMA (261009 決定・D7)。
+    """#6 デンドログラム (群の平均・4 距離 × 1 枚)。検体版とは別に出す。
+    群間の距離 = 群の中心どうしの距離 (PCoA の空間での重心間の距離。PERMANOVA と同じ考え方) → UPGMA。
       d_AB² = mean(d²_ij, i∈A, j∈B) − Σ_{i,i'∈A} d²_ii' / (2 n_A²) − Σ_{j,j'∈B} d²_jj' / (2 n_B²)。負になれば 0 (非ユークリッド距離)。
-      それまでの「群 A の検体 × 群 B の検体の距離の平均」は群内のばらつきが足し込まれ、ばらつきの小さい群ほど近く見えた (点検 F064)。
+      以前の「群 A の検体 × 群 B の検体の距離の平均」は群内のばらつきが足し込まれ、ばらつきの小さい群ほど近く見えた。
     群の単位は config に従う (use_subgroup: false → Group_name、true → 処理 × サブグループ)。
-    見た目: 1 群 8 mm・葉の真下に群の色の帯・その下に名前 45° (黒。use_subgroup: true ならサブグループ名だけ)。260921 指示。"""
+    見た目: 1 群 8 mm・葉の真下に群の色の帯・その下に名前 45° (黒。use_subgroup: true ならサブグループ名だけ)。"""
     from scipy.cluster.hierarchy import dendrogram, linkage
     from scipy.spatial.distance import squareform
     log, out = ctx["log"], ctx["out"]
@@ -1179,7 +1178,7 @@ def fig07_dendrogram_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
         N = len(leaves)
 
         ax_w = N * PS.MM_PER_GROUP
-        fig_w = PS.MARGIN_L + ax_w + PS.MARGIN_R + PS.group_pad_mm(N)   # 2 群以下は 3 群の図と同じ幅 (261125)
+        fig_w = PS.MARGIN_L + ax_w + PS.MARGIN_R + PS.group_pad_mm(N)   # 2 群以下は 3 群の図と同じ幅
         fig_h = PS.MARGIN_B + PS.PLOT_H_MM + PS.MARGIN_T
         fig = matplotlib.pyplot.figure(figsize=(fig_w * PS.MM, fig_h * PS.MM))
         ax = fig.add_axes([PS.MARGIN_L / fig_w, PS.MARGIN_B / fig_h, ax_w / fig_w, PS.PLOT_H_MM / fig_h])
@@ -1190,11 +1189,11 @@ def fig07_dendrogram_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
         for sp in ("top", "right", "bottom"):
             ax.spines[sp].set_visible(False)
         ax.set_xlim(0, N * 10)
-        PS.fixed_ticks(ax, 0, float(Z[:, 2].max()))   # 目盛 5 個（260924 決定）
+        PS.fixed_ticks(ax, 0, float(Z[:, 2].max()))   # 目盛 5 個
         ax.set_xticks([])
         ax.set_ylabel("Centroid distance (UPGMA)")
         ax.set_title(title, fontsize=PS.TITLE_FS, loc="left", pad=2)
-        # 葉の真下に群の色の帯、その下に名前 45°（黒）。use_subgroup: true のときは名前 = サブグループ名だけ（260921 指示）
+        # 葉の真下に群の色の帯、その下に名前 45°（黒）。use_subgroup: true のときは名前 = サブグループ名だけ
         from matplotlib.patches import Rectangle
         shown = [g.split(" ", 1)[1] for g in leaves] if (G.use_subgroup and G.show_subgroup) else leaves
         W = PS.MM_PER_GROUP
@@ -1203,7 +1202,7 @@ def fig07_dendrogram_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
         bx.set_ylim(-PS.MARGIN_B, 0)
         bx.axis("off")
         y = -BAND_GAP_MM - BAND_MM
-        for i, g in enumerate(leaves if not G.no_color else []):     # 群の色なしでは帯を描かない（261013）
+        for i, g in enumerate(leaves if not G.no_color else []):     # 群の色なしでは帯を描かない
             PS.add_look_patch(bx, Rectangle((i * W, y), W, BAND_MM, **PS.patch_kw(G.look[g], edge_lw=BAND_EDGE_LW)))
         _warn_clipped(log, fig, _band_labels(bx, y, W, shown))
         fig.savefig(_fig_dir(d, name) / f"{name}.pdf")
@@ -1221,12 +1220,12 @@ def fig07_dendrogram_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
         log.sum(f"群 {N}")
 
 
-# ---------------- #7 積み上げ棒（260921 決定） ----------------
+# ---------------- #7 積み上げ棒 ----------------
 # 色 = Paul Tol の discrete rainbow の「載せるタクソン数 N 色用の組」を逆順（下の層ほど赤）＋ Others 灰
-# （261016 決定・E6b。それまでは 20 色用の組の先頭 N 色で、N = 12 では暗い赤が続き下の層が見分けにくかった。点検 F123・F279）。
-# discrete rainbow は 23 色までなので、24 以上は smooth_rainbow から等間隔に取る（261021 決定・案 ア。隣どうしの色は近くなる）
+# （以前は 20 色用の組の先頭 N 色で、N = 12 では暗い赤が続き下の層が見分けにくかった）。
+# discrete rainbow は 23 色までなので、24 以上は smooth_rainbow から等間隔に取る（隣どうしの色は近くなる）
 TAXA_MAX = 23
-TITLE_MAX_LINES = PS.TITLE_MAX_LINES     # #10 のタイトルは 3 行まで (上余白 13 mm。260923。値の正本は plotstyle)
+TITLE_MAX_LINES = PS.TITLE_MAX_LINES     # #10 のタイトルは 3 行まで (上余白 13 mm。値の正本は plotstyle)
 
 
 def _taxa_colors(n: int) -> list[str]:
@@ -1235,11 +1234,11 @@ def _taxa_colors(n: int) -> list[str]:
 
 OTHERS_COLOR = "#BBBBBB"
 BAR_FRAC = 0.8          # 棒の幅（1 群 / 1 検体の幅に対する割合。棒のあいだに隙間を空ける）
-BAR_ALPHA = 0.6         # #10 の棒の塗りの濃さ（群の色を薄くして、棒の中の点を見せる。260924 に 0.3・260928 決定で 0.6。規約 Skills/figure-plotting と同じ）
-# #10 の縦軸の上端は決まった段から選ぶ（260924 決定）。1・2・4・6・8 の階段 (桁共通) で下限 0.4%（261020 決定: 1・2・4 から 6・8 を足し、4 → 10 などの隙間を埋めた）。
-# 4 等分した目盛がどの段でも読みやすい数になる（1・2・5 の階段では 0.5 が 0.125 刻みになった）。検体の多い実験の属で、軸は 13 種類になった (261020)
+BAR_ALPHA = 0.6         # #10 の棒の塗りの濃さ（群の色を薄くして、棒の中の点を見せる。0.3 から 0.6 にした。作図の規約と同じ）
+# #10 の縦軸の上端は決まった段から選ぶ。1・2・4・6・8 の階段 (桁共通) で下限 0.4%（1・2・4 から 6・8 を足し、4 → 10 などの隙間を埋めた）。
+# 4 等分した目盛がどの段でも読みやすい数になる（1・2・5 の階段では 0.5 が 0.125 刻みになった）。検体の多い実験の属で、軸は 13 種類になった
 TAXON_BAR_TOPS = (0.4, 0.6, 0.8, 1, 2, 4, 6, 8, 10, 20, 40, 60, 80, 100)
-# アーカイブ plot_02 の名前の整形（normalize_taxon_header）をそのまま移植。SILVA 144 の k__ にも対応させた
+# 以前の版の名前の整形をそのまま移植。SILVA 144 の k__ にも対応させた
 UNCULTURED_TERMS = {"uncultured", "uncultured bacterium", "metagenome", "gut metagenome", "soil metagenome",
                     "marine metagenome", "incertae_sedis"}
 
@@ -1251,26 +1250,26 @@ def _extract_label(part: str) -> str:
         return ""
     if ":" in p:
         p = p.split(":", 1)[1].strip()
-    m = re.match(r"(?:[Dd]_\d+|[dkpcfogsDKPCFOGS])__?(.*)$", p)      # アーカイブに k を足した（SILVA 144）
+    m = re.match(r"(?:[Dd]_\d+|[dkpcfogsDKPCFOGS])__?(.*)$", p)      # 以前の版に k を足した（SILVA 144）
     if m:
         return m.group(1).strip()
     return "Unassigned" if p.lower() == "unassigned" else p
 
 
 def _uncultured(v: str) -> bool:
-    v = v.strip().lower().replace("-", "_")          # SILVA 144 のハイフン綴り Incertae-Sedis も印の語にする (261019・F012・F031)
+    v = v.strip().lower().replace("-", "_")          # SILVA 144 のハイフン綴り Incertae-Sedis も印の語にする
     return bool(v) and (v in UNCULTURED_TERMS or v.endswith(" metagenome") or v == "metagenome")
 
 
 def taxon_name_archive(s: str, max_level: int) -> str:
-    """アーカイブと同じ規則で名前を付ける: 末端が有効ならその名前 / 空・uncultured・親と同名なら
+    """以前の版と同じ規則で名前を付ける: 末端が有効ならその名前 / 空・uncultured・親と同名なら
     「有効な祖先;__子;__子」/ 先頭が Unassigned なら「Unassigned;__…」。"""
     parts = [p.strip() for p in s.split(";")]
     vals = [_extract_label(parts[i]) if i < len(parts) else "" for i in range(max_level + 1)]
     if vals and vals[0].lower() == "unassigned":
         return "Unassigned;" + ";".join(["__"] * max_level) if max_level > 0 else "Unassigned"
     for k in range(1, max_level + 1):
-        if vals[k] == "":                            # 途中が空: 上へさかのぼり、印の語も飛ばして有効な祖先を探す (261019・F025)
+        if vals[k] == "":                            # 途中が空: 上へさかのぼり、印の語も飛ばして有効な祖先を探す
             j = k - 1
             while j > 0 and (vals[j] == "" or _uncultured(vals[j])):
                 j -= 1
@@ -1282,16 +1281,16 @@ def taxon_name_archive(s: str, max_level: int) -> str:
     while j >= 0 and (vals[j] == "" or _uncultured(vals[j]) or vals[j] == vals[j + 1]):
         j -= 1
     anchor = vals[j] if j >= 0 else (vals[0] if vals else "")
-    # 印の語（uncultured・Incertae_Sedis など）は名前として残さず "__" にする（260923 決定・案 A。
-    # アーカイブは小文字にそろえずに比べていたため "__Incertae_Sedis" と表示されていた）
+    # 印の語（uncultured・Incertae_Sedis など）は名前として残さず "__" にする。
+    # 以前の版は小文字にそろえずに比べていたため "__Incertae_Sedis" と表示されていた
     tail = ["__" if (not vals[t] or _uncultured(vals[t])) else "__" + vals[t] for t in range(j + 1, max_level + 1)]
     return anchor + ";" + ";".join(tail) if anchor else ";".join(tail)
 
 
 def _unique_names(raw: list[str], names: list[str]) -> list[str]:
-    """同じ名前になった行は足さず、名前で区別できるようにする (260923 決定)。
+    """同じ名前になった行は足さず、名前で区別できるようにする。
     区別のしかた: 名前の先頭 (基準の階級) より上の階級を、近い順に 1 つずつ前に足す (例 Lactobacillales;Enterococcus--other)。
-    空の階級と印の語は足さない (261019・F010・F013・F032。以前は基準より下の階級や Incertae_Sedis を足していた)。
+    空の階級と印の語は足さない (以前は基準より下の階級や Incertae_Sedis を足していた)。
     それでも同じなら末尾に (2)(3) を付ける (例 属名が空の行と Incertae_Sedis の行。番号は表の行の順)。"""
     import collections
     out = list(names)
@@ -1317,7 +1316,7 @@ def _unique_names(raw: list[str], names: list[str]) -> list[str]:
 
 
 def _display_names(out: Path, rank: str):
-    """collapsed_table_<rank>.tsv と表示名 (アーカイブと同じ整形・同名は上の階級や (2) で区別)。
+    """collapsed_table_<rank>.tsv と表示名 (以前の版と同じ整形・同名は上の階級や (2) で区別)。
     返り値: (表, 整形しただけの名前, 区別した表示名)。#7〜#12 と対応表 (00_info/taxa_names_<rank>.csv) で共通。"""
     t = pd.read_csv(out / "09_taxonomy" / f"collapsed_table_{rank}.tsv", sep="\t", skiprows=1, index_col=0)
     max_level = max(len(s.split(";")) for s in t.index) - 1
@@ -1327,7 +1326,7 @@ def _display_names(out: Path, rank: str):
 
 def _write_sample_information(ctx: dict, info: Path) -> int:
     """01 の sample_information.csv (検体情報 CSV の全列) に、最終のリード数 (Reads = キメラ除去後。#1 の縦軸と同じ) を
-    Subgroup_name のすぐ後ろへ足して 00_info/ に書く (261024 決定)。CSV は読み直さない (01 と食い違わないように)。"""
+    Subgroup_name のすぐ後ろへ足して 00_info/ に書く。CSV は読み直さない (01 と食い違わないように)。"""
     out = ctx["out"]
     t = pd.read_csv(out / "01_metadata" / "sample_information.csv", encoding="utf-8-sig", dtype=str, keep_default_na=False)
     reads = read_denoising_stats(merged(ctx)["stats"]).set_index("sample-id")["non-chimeric"]
@@ -1337,7 +1336,7 @@ def _write_sample_information(ctx: dict, info: Path) -> int:
 
 
 def _write_taxa_names(ctx: dict, info: Path) -> None:
-    """表示名と元の SILVA 系統の対応表を階級ごとに 1 つ出す (261021 決定・F033/F086 案 a。(2) の行がどれか分かるように)。"""
+    """表示名と元の SILVA 系統の対応表を階級ごとに 1 つ出す ((2) の行がどれか分かるように)。"""
     _, ranks = _plot_cfg(ctx)
     for rank in ranks:
         t, _, uniq = _display_names(ctx["out"], rank)
@@ -1345,7 +1344,7 @@ def _write_taxa_names(ctx: dict, info: Path) -> None:
 
 
 def _taxa_relative(ctx: dict, rank: str):
-    """collapsed_table_<rank>.tsv → 検体ごとの相対存在量 (%)。名前はアーカイブと同じ整形 (260921 決定)。
+    """collapsed_table_<rank>.tsv → 検体ごとの相対存在量 (%)。名前は以前の版と同じ整形。
     同じ名前になった行は足さず、上の階級を足して区別する。
     返り値: (相対存在量 [タクソン × 検体], 除外検体の集合, 同名で足した行数)"""
     out = ctx["out"]
@@ -1359,7 +1358,7 @@ def _taxa_relative(ctx: dict, rank: str):
 
 
 def _top_taxa(ra: pd.DataFrame, G, top_n: int) -> tuple[pd.DataFrame, list[str]]:
-    """上位 N = 群ごとの平均を出してから、その合計の大きい順 (260922 決定・アーカイブ plot_03 と同じ)。
+    """上位 N = 群ごとの平均を出してから、その合計の大きい順 (以前の版と同じ)。
     群を同じ重みで扱う (検体数の多い群に引っ張られない)。群 = config の群。#7・#8 で共通。"""
     grp = ra.columns.map(G.label_by_newid)
     gm = pd.DataFrame({g: ra.loc[:, grp == g].mean(axis=1) for g in G.order if (grp == g).any()})
@@ -1410,7 +1409,7 @@ def _plot_cfg(ctx: dict) -> tuple[int, list[str]]:
 
 
 def _top_n_or_all(ctx: dict, k: str) -> float:
-    """ancombc_top_n・ancombc_summary_top_n。all は上限なし (math.inf。261021 決定で #11 も all を可に)。"""
+    """ancombc_top_n・ancombc_summary_top_n。all は上限なし (math.inf。#11 も all を可に)。"""
     v = ctx["cfg"]["plotting"][k]
     return math.inf if isinstance(v, str) and v.strip().lower() == "all" else v
 
@@ -1418,7 +1417,7 @@ def _top_n_or_all(ctx: dict, k: str) -> float:
 def _bottom_band(fig, fig_w, fig_h, ax_w, pitch, colors_per_bar, draw: bool = True):
     """軸の下余白に mm 座標の軸を重ね、群の色の帯を描く。帯の下端の y (mm) を返す。
     colors_per_bar = 棒ごとの群の見た目 (G.look) か色。斜線のある群は白地に斜線の帯 (2.0.0)。
-    draw=False (群の色なし)なら帯は描かず、位置だけ同じにする (群名・「n < 3」の位置は変えない。261013 決定)。"""
+    draw=False (群の色なし)なら帯は描かず、位置だけ同じにする (群名・「n < 3」の位置は変えない)。"""
     from matplotlib.patches import Rectangle
     bx = fig.add_axes([PS.MARGIN_L / fig_w, 0, ax_w / fig_w, PS.MARGIN_B / fig_h])
     bx.set_xlim(0, ax_w)
@@ -1431,7 +1430,7 @@ def _bottom_band(fig, fig_w, fig_h, ax_w, pitch, colors_per_bar, draw: bool = Tr
 
 
 def _band_note(bx, y: float, pitch: float, j: int, color, text: str) -> None:
-    """群の色の帯の中に短い文字を書く (例「n < 3」= 検定・計算から外した群。261009 決定)。
+    """群の色の帯の中に短い文字を書く (例「n < 3」= 検定・計算から外した群)。
     文字の色は帯の色の明るさで白か前景色を選ぶ。斜線の帯 (白地) は前景色で、文字の下を白で抜く (2.0.0)。"""
     look = color if isinstance(color, dict) else {"color": color, "hatch": 0}
     if look.get("hatch"):
@@ -1444,7 +1443,7 @@ def _band_note(bx, y: float, pitch: float, j: int, color, text: str) -> None:
 
 
 def fig08_stacked_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
-    """#7 積み上げ棒・群平均 (階級ごとに 1 枚。260921 決定)。
+    """#7 積み上げ棒・群平均 (階級ごとに 1 枚)。
     検体ごとに相対存在量 (%) → 群で平均。除外検体は平均に入れない。上位 N = 群平均の合計順 (群を同じ重みで扱う)。
     1 群 8 mm・1 位が一番下・Others が一番上。葉の下に群の色の帯・その下に名前 45° (use_subgroup: true ならサブグループ名だけ)。"""
     log = ctx["log"]
@@ -1455,7 +1454,7 @@ def fig08_stacked_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
         ra, excl, merged = _taxa_relative(ctx, rank)
         st, top = _top_taxa(ra, G, top_n)
         grp = ra.columns.map(G.label_by_newid)
-        order = list(G.order)                        # 図に並べる群。全検体が除外された群 (n = 0) も列を残す (261125 決定。それまでは外していた)
+        order = list(G.order)                        # 図に並べる群。全検体が除外された群 (n = 0) も列を残す (以前は外していた)
         empty = _empty_groups(G, grp)
         gm = pd.DataFrame({g: st.loc[:, grp == g].mean(axis=1) for g in order})   # n = 0 の群は NaN (CSV にもそのまま出す)
         colors = _taxa_colors(len(top))
@@ -1463,16 +1462,16 @@ def fig08_stacked_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
             _log_empty(log, empty, _floor_of(ctx))
 
         W = PS.MM_PER_GROUP
-        fig, ax = PS.group_axes(len(order))          # 2 群以下は 3 群の図と同じ幅 (261125)
+        fig, ax = PS.group_axes(len(order))          # 2 群以下は 3 群の図と同じ幅
         _stack(ax, np.arange(len(order)), gm.fillna(0), BAR_FRAC, colors)
-        for g in empty:                              # 棒の位置に枠と「< 10,000 reads」 (#7 検体ごとの除外検体と同じ。261125 決定)
+        for g in empty:                              # 棒の位置に枠と「< 10,000 reads」 (#7 検体ごとの除外検体と同じ)
             i = order.index(g)
             from matplotlib.patches import Rectangle
             ax.add_patch(Rectangle((i - BAR_FRAC / 2, 0), BAR_FRAC, 100, fill=False, ec=PS.GREY, lw=0.5))
             _floor_note(ax, i, _floor_of(ctx))
         ax.set_xlim(-0.5, len(order) - 0.5)
         ax.set_ylim(0, 100)
-        ax.set_yticks([0, 25, 50, 75, 100])          # 目盛 5 個（260924 決定）
+        ax.set_yticks([0, 25, 50, 75, 100])          # 目盛 5 個
         ax.set_xticks([])
         ax.spines["bottom"].set_visible(False)
         ax.set_ylabel("Relative abundance (%)")
@@ -1480,7 +1479,7 @@ def fig08_stacked_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
         fig_w, fig_h = fig.get_size_inches() / PS.MM
         bx, y = _bottom_band(fig, fig_w, fig_h, W * len(order), W, [G.look[g] for g in order], not G.no_color)
         shown = [g.split(" ", 1)[1] for g in order] if (G.use_subgroup and G.show_subgroup) else order
-        _warn_clipped(log, fig, _band_labels(bx, y, W, shown))   # 名前が余白に収まらないとき（260924 指示）
+        _warn_clipped(log, fig, _band_labels(bx, y, W, shown))   # 名前が余白に収まらないとき
         fig.savefig(_fig_dir(d, name) / f"{name}.pdf")
         matplotlib.pyplot.close(fig)
         _taxa_legend(_fig_dir(d, name) / f"{name}_legend.pdf", top + ["Others"], colors, log)
@@ -1494,9 +1493,9 @@ def fig08_stacked_group(ctx: dict, G, d: Path, n: int, total: int) -> None:
 
 
 def fig09_stacked_sample(ctx: dict, G, d: Path, n: int, total: int) -> None:
-    """#7 積み上げ棒・検体ごと (階級ごとに 1 枚。260921 決定)。
+    """#7 積み上げ棒・検体ごと (階級ごとに 1 枚)。
     1 検体 4 mm (#6 検体版と同じ)。並び = 群の順 → サブグループの定義順 → newID の末尾の番号。
-    除外検体は枠だけ描き、中に「< 10,000 reads」 (下限 floor の値。260922 決定)。葉の下は #6 検体版と同じ (群の色の帯 → サブグループの記号 → 検体名 45°)。"""
+    除外検体は枠だけ描き、中に「< 10,000 reads」 (下限 floor の値)。葉の下は #6 検体版と同じ (群の色の帯 → サブグループの記号 → 検体名 45°)。"""
     import re
     from matplotlib.patches import Rectangle
     log = ctx["log"]
@@ -1514,7 +1513,7 @@ def fig09_stacked_sample(ctx: dict, G, d: Path, n: int, total: int) -> None:
         name = f"07_stacked-sample_{rank}"
         log.step("10", n, total, False, f"#7 積み上げ棒・検体ごと ({k}/{len(ranks)})", f"{name}.pdf")
         ra, excl, _ = _taxa_relative(ctx, rank)
-        floor = int(ctx["cfg"]["diversity"]["sampling_depth_floor"])   # 除外検体の枠に書く（N.D. は「未検出」と読まれるため。260922 決定）
+        floor = int(ctx["cfg"]["diversity"]["sampling_depth_floor"])   # 除外検体の枠に書く（N.D. は「未検出」と読まれるため）
         st, top = _top_taxa(ra, G, top_n)
         colors = _taxa_colors(len(top))
         samples = sorted(list(ra.columns) + sorted(excl & set(G.label_by_newid.index)),
@@ -1529,10 +1528,10 @@ def fig09_stacked_sample(ctx: dict, G, d: Path, n: int, total: int) -> None:
         for i, s in enumerate(samples):
             if s in excl:
                 ax.add_patch(Rectangle((i - BAR_FRAC / 2, 0), BAR_FRAC, 100, fill=False, ec=PS.GREY, lw=0.5))
-                _floor_note(ax, i, floor)             # 軸の下端から縦書き (群平均の図とそろえる。261125)
+                _floor_note(ax, i, floor)             # 軸の下端から縦書き (群平均の図とそろえる)
         ax.set_xlim(-0.5, N - 0.5)
         ax.set_ylim(0, 100)
-        ax.set_yticks([0, 25, 50, 75, 100])          # 目盛 5 個（260924 決定）
+        ax.set_yticks([0, 25, 50, 75, 100])          # 目盛 5 個
         ax.set_xticks([])
         ax.spines["bottom"].set_visible(False)
         ax.set_ylabel("Relative abundance (%)")
@@ -1550,7 +1549,7 @@ def fig09_stacked_sample(ctx: dict, G, d: Path, n: int, total: int) -> None:
             y -= 1.0
         for i, s in enumerate(samples):
             bx.text(i * LEAF_MM + LEAF_MM / 2, y, s, fontsize=PS.XLABEL_FS, rotation=PS.XLABEL_ROT, rotation_mode="anchor",
-                    ha="right", va="top")   # 検体名 45° (261022 決定。見切れてよい)
+                    ha="right", va="top")   # 検体名 45° (見切れてよい)
         fig.savefig(_fig_dir(d, name) / f"{name}.pdf")
         matplotlib.pyplot.close(fig)
         _taxa_legend(_fig_dir(d, name) / f"{name}_legend.pdf", top + ["Others"], colors, log)
@@ -1563,10 +1562,10 @@ def fig09_stacked_sample(ctx: dict, G, d: Path, n: int, total: int) -> None:
         log(f"  {rank}: {N} 検体 (除外 {len(excl & set(samples))} は枠と「< {floor:,} reads」)/ 図の幅 {fig_w:.0f} mm")
 
 
-LETTER_MAX = 4         # #8 の有意差の文字の上限（8 pt で 4 文字 6.1 mm・マス 8 mm。261009 決定）
+LETTER_MAX = 4         # #8 の有意差の文字の上限（8 pt で 4 文字 6.1 mm・マス 8 mm）
 HEAT_ROW_MM = 4        # ヒートマップの 1 行（1 タクソン）の高さ。8 pt の名前が重ならない最小の目安
 HEAT_VMIN, HEAT_VMAX, HEAT_PSEUDO = -3, 0, 1e-6   # log10(相対存在量 + 1e-6)・範囲 −3〜0 (0.1〜100%)
-# 261016 決定 (E6d): 範囲を 0.1〜100% (log10 の割合で −3〜0) にし、カラーバーの目盛は % で書く。それまでは −5〜0 (0.001%〜) で目盛は log10。
+# 範囲を 0.1〜100% (log10 の割合で −3〜0) にし、カラーバーの目盛は % で書く。以前は −5〜0 (0.001%〜) で目盛は log10。
 # 0.1% 未満のマスはいちばん暗い色になる (0 も含む)。#8・#11・#12 で共通。
 
 
@@ -1576,10 +1575,10 @@ def _pct_ticklabels() -> list[str]:
 
 
 def fig10_heatmap(ctx: dict, G, d: Path, n: int, total: int) -> None:
-    """#8 ヒートマップ・群平均 (階級ごとに 1 枚。260922 決定)。
+    """#8 ヒートマップ・群平均 (階級ごとに 1 枚)。
     行 = 上位 N タクソン (#7 と同じ選び方・同じ並び。1 位が一番上)・名前は右。列 = 群 (1 群 8 mm)・下に群の色の帯と名前 45°。
-    値 = 群平均の相対存在量 (割合)を log10(x + 1e-6)・範囲 −3〜0 (0.1〜100%。261016)・viridis の 0〜95% (261009 に 0〜85% から変更。全図共通)。
-    有意差 (stats.method。#1・#3・#10 と同じ検定。261009 決定):
+    値 = 群平均の相対存在量 (割合)を log10(x + 1e-6)・範囲 −3〜0 (0.1〜100%)・viridis の 0〜95% (以前は 0〜85%。全図共通)。
+    有意差 (stats.method。#1・#3・#10 と同じ検定):
       tukey   = マスに compact letter display (同じ文字を共有しない群どうしが p < 0.05)。1 マスの文字が LETTER_MAX を
                 超える属が 1 つでもあれば、その図の文字はすべて出さない (注記に残す)
       dunnett・welch = 対照群との比較で有意な群のマスに星 (welch も対照群が必要。無ければ作図の最初で止まる)
@@ -1588,7 +1587,7 @@ def fig10_heatmap(ctx: dict, G, d: Path, n: int, total: int) -> None:
     log, cfg = ctx["log"], ctx["cfg"]
     top_n, ranks = _plot_cfg(ctx)
     control = G.control                                # dunnett・welch の対照群（tukey は使わない）
-    cmap = PS.viridis()                                # viridis の 0〜95%（全図共通・261009。それまで 0〜85%）
+    cmap = PS.viridis()                                # viridis の 0〜95%（全図共通。以前は 0〜85%）
     norm = Normalize(HEAT_VMIN, HEAT_VMAX)
     for k, rank in enumerate(ranks, 1):
         name = f"08_heatmap_{rank}"
@@ -1596,7 +1595,7 @@ def fig10_heatmap(ctx: dict, G, d: Path, n: int, total: int) -> None:
         ra, excl, _ = _taxa_relative(ctx, rank)
         st, top = _top_taxa(ra, G, top_n)
         grp = ra.columns.map(G.label_by_newid)
-        order = list(G.order)                          # 図に並べる群。全検体が除外された群 (n = 0) も列を残す (261125 決定。それまでは外していた)
+        order = list(G.order)                          # 図に並べる群。全検体が除外された群 (n = 0) も列を残す (以前は外していた)
         empty = _empty_groups(G, grp)
         tested = [g for g in order if g not in empty]  # 検定に使う群 (n = 0 の群は入れない)
         gm = pd.DataFrame({g: ra.loc[top, grp == g].mean(axis=1) for g in order}) / 100    # 割合。n = 0 の群は NaN
@@ -1607,7 +1606,7 @@ def fig10_heatmap(ctx: dict, G, d: Path, n: int, total: int) -> None:
         W, H = PS.MM_PER_GROUP, HEAT_ROW_MM
         ax_w, ax_h = W * len(order), H * len(top)
         name_w = max(PS.text_mm(t, PS.XLABEL_FS) for t in top) + 2
-        # カラーバーは行列の左。バーの左端を他の図の Y 軸の位置（左余白 15 mm）に合わせ、目盛と見出しは左余白の中に置く（260923 決定）
+        # カラーバーは行列の左。バーの左端を他の図の Y 軸の位置（左余白 15 mm）に合わせ、目盛と見出しは左余白の中に置く
         cb_w, cb_gap = 3, 3
         left = PS.MARGIN_L + cb_w + cb_gap
         fig_w = left + ax_w + name_w + PS.MARGIN_R
@@ -1615,7 +1614,7 @@ def fig10_heatmap(ctx: dict, G, d: Path, n: int, total: int) -> None:
         fig = matplotlib.pyplot.figure(figsize=(fig_w * PS.MM, fig_h * PS.MM))
         ax = fig.add_axes([left / fig_w, PS.MARGIN_B / fig_h, ax_w / fig_w, ax_h / fig_h])
         ax.imshow(np.ma.masked_invalid(L.to_numpy()), cmap=cmap, norm=norm, aspect="auto", interpolation="nearest")   # n = 0 の群の列は塗らない (0% の色と区別する)
-        for g in empty:                                # 列を枠で囲み、中に「< 10,000 reads」 (261125 決定)
+        for g in empty:                                # 列を枠で囲み、中に「< 10,000 reads」
             j = order.index(g)
             from matplotlib.patches import Rectangle
             ax.add_patch(Rectangle((j - 0.5, -0.5), 1, len(top), fill=False, ec=PS.GREY, lw=0.5, clip_on=False))
@@ -1647,7 +1646,7 @@ def fig10_heatmap(ctx: dict, G, d: Path, n: int, total: int) -> None:
                 star = PS.p_stars(r["p"])
                 if star:
                     ax.text(order.index(other), t_i + 0.25, star, ha="center", va="center",   # 星の字形は上寄りなので下げる
-                            fontsize=PS.FS_STAR, color="white")   # 太字は使わない（規約: 太字は表の見出しだけ。260923）
+                            fontsize=PS.FS_STAR, color="white")   # 太字は使わない（規約: 太字は表の見出しだけ）
         letters_shown = False
         if letter_rows:
             longest = max(len(v) for r in letter_rows for g, v in r.items() if g != "taxon")
@@ -1666,17 +1665,17 @@ def fig10_heatmap(ctx: dict, G, d: Path, n: int, total: int) -> None:
         bx, y = _bottom_band(fig, fig_w, fig_h, ax_w, W, [G.look[g] for g in order], not G.no_color)
         bx.set_position([left / fig_w, 0, ax_w / fig_w, PS.MARGIN_B / fig_h])
         shown = [g.split(" ", 1)[1] for g in order] if (G.use_subgroup and G.show_subgroup) else order
-        for g in skipped_cols:                         # 検定から外した群は帯の中に「n < 3」（261009 決定）
+        for g in skipped_cols:                         # 検定から外した群は帯の中に「n < 3」
             _band_note(bx, y, W, order.index(g), "white" if G.no_color else G.look[g], f"n < {G.min_n}")
-        _warn_clipped(log, fig, _band_labels(bx, y, W, shown))   # 名前が余白に収まらないとき（260924 指示）
-        cb_len = min(PS.PLOT_H_MM, ax_h)          # 長さは軸高 48 mm に固定・上端を行列の上端にそろえる（規約 260929。低い行列ではその高さ）
-        ext = cb_len * 0.05                           # 下端の三角 (既定の長さ = 本体の 5%) は本体の下に足す。本体は 48 mm で行列の上下の端にそろえる (261019 決定・案 b)
+        _warn_clipped(log, fig, _band_labels(bx, y, W, shown))   # 名前が余白に収まらないとき
+        cb_len = min(PS.PLOT_H_MM, ax_h)          # 長さは軸高 48 mm に固定・上端を行列の上端にそろえる（規約。低い行列ではその高さ）
+        ext = cb_len * 0.05                           # 下端の三角 (既定の長さ = 本体の 5%) は本体の下に足す。本体は 48 mm で行列の上下の端にそろえる
         cax = fig.add_axes([PS.MARGIN_L / fig_w, (PS.MARGIN_B + ax_h - cb_len - ext) / fig_h, cb_w / fig_w, (cb_len + ext) / fig_h])
-        cb = fig.colorbar(matplotlib.cm.ScalarMappable(norm=norm, cmap=cmap), cax=cax, extend="min")   # 下端の三角 = 0.1% 未満 (0 を含む) もこの色 (261016 決定)
+        cb = fig.colorbar(matplotlib.cm.ScalarMappable(norm=norm, cmap=cmap), cax=cax, extend="min")   # 下端の三角 = 0.1% 未満 (0 を含む) もこの色
         cax.yaxis.set_ticks_position("left")
         cax.yaxis.set_label_position("left")
         cb.outline.set_visible(False)
-        cb.set_label("Relative abundance (%)", fontsize=PS.FS_CBAR)   # 目盛は % (261016 決定・E6d)
+        cb.set_label("Relative abundance (%)", fontsize=PS.FS_CBAR)   # 目盛は %
         cb.ax.tick_params(labelsize=PS.FS_CBAR, length=2)
         cb.set_ticks(range(HEAT_VMIN, HEAT_VMAX + 1))
         cb.set_ticklabels(_pct_ticklabels())
@@ -1684,7 +1683,7 @@ def fig10_heatmap(ctx: dict, G, d: Path, n: int, total: int) -> None:
         matplotlib.pyplot.close(fig)
 
         cd = _csv_dir(d, name)
-        (gm * 100).rename_axis("taxon").to_csv(cd / f"{name}.values.csv")   # CSV は % (#7・#10 とそろえる。色の計算は割合のまま。261021・F1)
+        (gm * 100).rename_axis("taxon").to_csv(cd / f"{name}.values.csv")   # CSV は % (#7・#10 とそろえる。色の計算は割合のまま)
         if rows:
             pd.DataFrame(rows).to_csv(cd / f"{name}.stats.csv", index=False)
         if letter_rows:                                # 文字は図に出したかどうかによらず残す
@@ -1697,10 +1696,10 @@ def fig10_heatmap(ctx: dict, G, d: Path, n: int, total: int) -> None:
                if G.method == "tukey" else f"星 = 対照群 {control} との比較 ({G.method})・p < 0.05 {nsig} / {n_tested}"))
 
 
-# ---------------- #9 ベン図 / UpSet（260922 決定） ----------------
+# ---------------- #9 ベン図 / UpSet ----------------
 VENN_AX_MM = PS.SCATTER_AX_MM   # ベン図の軸（散布図と同じ 48 × 48 mm）
-UPSET_CELL_MM = 8      # UpSet の点の行列: 格子 8 × 8 mm（1 群 8 mm にそろえる。260923 決定・旧 4 mm）
-UPSET_DOT_S, UPSET_LINE_LW = 60, 1.2   # 点の面積・つなぐ線の太さ（9 パターンから選択。260923）
+UPSET_CELL_MM = 8      # UpSet の点の行列: 格子 8 × 8 mm（1 群 8 mm にそろえる。以前は 4 mm）
+UPSET_DOT_S, UPSET_LINE_LW = 60, 1.2   # 点の面積・つなぐ線の太さ（9 パターンから選択）
 UPSET_GAP_MM, UPSET_NUM_MM = 2, 4      # 行列と棒のあいだ・棒の先の数の分
 # 4 群のベン図は楕円（中心 x, y・幅・高さ・角度。0〜1 の座標）。2・3 群は円
 VENN_SHAPES = {
@@ -1714,7 +1713,7 @@ VENN_SHAPES = {
 
 
 def _presence(ra: pd.DataFrame, G) -> pd.DataFrame:
-    """タクソン × 群の有無。「その群にいる」= 群の**全検体**で 1 リード以上 (260922 決定)。"""
+    """タクソン × 群の有無。「その群にいる」= 群の**全検体**で 1 リード以上。"""
     grp = ra.columns.map(G.label_by_newid)
     order = [g for g in G.order if (grp == g).any()]
     return pd.DataFrame({g: (ra.loc[:, grp == g] > 0).all(axis=1) for g in order})
@@ -1766,7 +1765,7 @@ def _draw_venn(path: Path, P: pd.DataFrame, G, title: str) -> None:
 
 
 def _draw_upset(path: Path, P: pd.DataFrame, G, title: str, shown: list[str], log) -> list[tuple]:
-    """UpSet (260923 決定): 左 = 点の行列 (列 = 群・行 = 重なり・格子 8 × 8 mm)、右 = 重なりごとの数の横棒 (長さ 46 mm)。
+    """UpSet: 左 = 点の行列 (列 = 群・行 = 重なり・格子 8 × 8 mm)、右 = 重なりごとの数の横棒 (長さ 46 mm)。
     行列の下に横軸を置き、群の位置に目盛・その下に群名 45° (群の図と同じ)。棒には縦軸の線を入れる。
     点 = 面積 60・つなぐ線 = 1.2 pt (9 パターンを見比べて決定)。重なりは数の多い順にすべて出す。"""
     order = list(P.columns)
@@ -1803,21 +1802,21 @@ def _draw_upset(path: Path, P: pd.DataFrame, G, title: str, shown: list[str], lo
     bx.barh(range(C), counts.to_numpy(), 0.6, color=PS.GREY, lw=0)
     for j, v in enumerate(counts.to_numpy()):
         bx.text(v, j, f" {v}", va="center", fontsize=PS.FS_NOTE)
-    PS.fixed_ticks(bx, 0, float(counts.max()), axis="x")   # 目盛 5 個（260924 決定）
+    PS.fixed_ticks(bx, 0, float(counts.max()), axis="x")   # 目盛 5 個
     bx.set_ylim(C - 0.5, -0.5)
     bx.set_yticks([])
     for sp in ("top", "right"):
         bx.spines[sp].set_visible(False)
     bx.set_xlabel("Taxa")
-    _warn_clipped(log, fig, mx.get_xticklabels())         # UpSet の群名が余白に収まらないとき（260925 指示）
+    _warn_clipped(log, fig, mx.get_xticklabels())         # UpSet の群名が余白に収まらないとき
     fig.savefig(path)
     matplotlib.pyplot.close(fig)
     return [(cb, int(counts[cb])) for cb in combos]
 
 
 def fig11_venn_upset(ctx: dict, G, d: Path, n: int, total: int) -> None:
-    """#9 ベン図・UpSet (階級ごと。260922 決定)。
-    「その群にいる」= 群の全検体で 1 リード以上。除外検体は入れない。名前はアーカイブと同じ整形。
+    """#9 ベン図・UpSet (階級ごと)。
+    「その群にいる」= 群の全検体で 1 リード以上。除外検体は入れない。名前は以前の版と同じ整形。
     ベン図は 2〜5 群のときだけ (6 群以上は描かない。VENN_SHAPES の形がある群の数まで)。UpSet は群の数によらず描く。"""
     import matplotlib.ticker  # noqa: F401
     log = ctx["log"]
@@ -1829,7 +1828,7 @@ def fig11_venn_upset(ctx: dict, G, d: Path, n: int, total: int) -> None:
         order = list(P.columns)
         shown = [g.split(" ", 1)[1] for g in order] if (G.use_subgroup and G.show_subgroup) else order
         title = rank.capitalize()
-        if G.no_color:                                  # 群の色なしではベン図を描かない（円の色だけで群を見分けるため。261013）
+        if G.no_color:                                  # 群の色なしではベン図を描かない（円の色だけで群を見分けるため）
             log(f"  [注記] {rank}: style.groups: none のため、ベン図は描きません (UpSet は描きます)")
         elif 2 <= len(order) <= max(VENN_SHAPES):
             _draw_venn(_fig_dir(d, "09") / f"09_venn_{rank}.pdf", P, G, title)
@@ -1837,7 +1836,7 @@ def fig11_venn_upset(ctx: dict, G, d: Path, n: int, total: int) -> None:
             log(f"  [注記] ベン図は 2〜{max(VENN_SHAPES)} 群のときだけ描くため、描きません ({len(order)} 群)")
         if P.any(axis=1).any():
             combos = _draw_upset(_fig_dir(d, "09") / f"09_upset_{rank}.pdf", P, G, title, shown, log)
-        else:                                          # どの群の全検体にもいる属が無い (261019・F217)
+        else:                                          # どの群の全検体にもいる属が無い
             combos = []
             log(f"  [注記] {rank}: どの群の全検体にもいるタクソンが無いため、UpSet は描きません")
         cd = _csv_dir(d, f"09_venn-upset_{rank}")
@@ -1860,7 +1859,7 @@ def _safe_name(s: str) -> str:
 def _taxon_bar_axis(ax, need: float) -> float:
     """#10 の縦軸。上端 = need 以上の決まった段 (TAXON_BAR_TOPS)・目盛 5 個。
     100 を超えるとき (平均 + SD やブラケット) は 25 刻みの次の段 (125・150 …) まで伸ばし、目盛は 0〜100 だけ
-    (100 を超える数値は出さない。261016 E9a・261020 決定)。返り値: 上端。"""
+    (100 を超える数値は出さない)。返り値: 上端。"""
     if need > 100:
         top = 100 + 25 * math.ceil((need - 100) / 25)
         ticks = [100 * k / PS.TICK_N for k in range(PS.TICK_N + 1)]
@@ -1873,10 +1872,10 @@ def _taxon_bar_axis(ax, need: float) -> float:
 
 
 def fig12_taxon_bar(ctx: dict, G, d: Path, n: int, total: int) -> None:
-    """#10 タクソン別の相対存在量の棒 (タクソンごとに 1 枚・表の全列。260923 決定)。
+    """#10 タクソン別の相対存在量の棒 (タクソンごとに 1 枚・表の全列)。
     棒 = 群平均 (群の色)・SD のエラーバー・検体の点 (#1・#3 と同じ描き方の棒版)。
     縦軸 = Relative abundance (%)。検定は stats.method (タクソンごと。タクソンのあいだは補正しない)。
-    use_subgroup: true でも描く (指示)。"""
+    use_subgroup: true でも描く。"""
     log = ctx["log"]
     _, ranks = _plot_cfg(ctx)
     for k, rank in enumerate(ranks, 1):
@@ -1885,8 +1884,8 @@ def fig12_taxon_bar(ctx: dict, G, d: Path, n: int, total: int) -> None:
         grp = ra.columns.map(G.label_by_newid)
         order = [g for g in G.order if (grp == g).any()]
         zero = set(ra.index[(ra[[c for c, g in zip(ra.columns, grp) if g in order]] == 0).all(axis=1)])
-        taxa = [t for t in ra.index if t not in zero]   # 残った検体ですべて 0 の属は描かない (261020 決定・b)
-        fname, seen = {}, {}                           # ファイル名が重なったら -2, -3 … を付ける (Mac は大文字小文字を区別しない。261019・F218)
+        taxa = [t for t in ra.index if t not in zero]   # 残った検体ですべて 0 の属は描かない
+        fname, seen = {}, {}                           # ファイル名が重なったら -2, -3 … を付ける (Mac は大文字小文字を区別しない)
         for t in taxa:
             base = f"{name}_{_safe_name(t)}"
             k2 = seen.get(base.casefold(), 0) + 1
@@ -1896,7 +1895,7 @@ def fig12_taxon_bar(ctx: dict, G, d: Path, n: int, total: int) -> None:
                  f"{name}_<タクソン>.pdf ({len(taxa)} 枚)")
         if zero:
             log(f"  [注記] {rank}: 残った検体ですべて 0 の属 {len(zero)} 個は描きませんでした (stats.csv には not_tested・全検体で 0 と書きます)")
-        empty = _empty_groups(G, grp)                    # 全検体が除外された群 (n = 0)。検定と CSV には入れないが、図では列を残して「< 10,000 reads」(261125 決定)
+        empty = _empty_groups(G, grp)                    # 全検体が除外された群 (n = 0)。検定と CSV には入れないが、図では列を残して「< 10,000 reads」
         shown_order = list(G.order)                      # 図に並べる群 (n = 0 の群も含む)。order = 検体の残った群 (検定・CSV)
         _log_empty(log, empty, _floor_of(ctx))
         sub = _csv_dir(d, name)                          # CSV は他の図と同じ「taxon-bar」
@@ -1905,17 +1904,17 @@ def fig12_taxon_bar(ctx: dict, G, d: Path, n: int, total: int) -> None:
         for t in taxa:
             data = [ra.loc[t, grp == g].to_numpy(dtype=float) for g in order]
             res = GS.compare({g: v for g, v in zip(order, data)}, order, G.method, G.control, G.min_n)
-            fig, ax = PS.group_axes(len(shown_order))   # 2 群以下は 3 群の図と同じ幅 (261125)
+            fig, ax = PS.group_axes(len(shown_order))   # 2 群以下は 3 群の図と同じ幅
             x = np.array([shown_order.index(g) for g in order])   # 検体の残った群の横位置 (n = 0 の群の列は空ける)
             means = np.array([v.mean() if len(v) else np.nan for v in data])
-            sds = np.array([v.std(ddof=1) if len(v) > 1 else np.nan for v in data])   # n < 2 は SD を出さない (261020・F011・F259。#1・#3 と同じ)
-            # 前後は 棒（一番後ろ）→ 点 → エラーバー（一番前）。棒は群の色を薄く、点は群の色（260924 決定・案 A）
-            # 斜線のある群は白地に群の色 (60%) の斜線 (2.0.0・261201 本人決定: 線も塗りと同じ濃さ)
+            sds = np.array([v.std(ddof=1) if len(v) > 1 else np.nan for v in data])   # n < 2 は SD を出さない (#1・#3 と同じ)
+            # 前後は 棒（一番後ろ）→ 点 → エラーバー（一番前）。棒は群の色を薄く、点は群の色
+            # 斜線のある群は白地に群の色 (60%) の斜線 (2.0.0: 線も塗りと同じ濃さ)
             for i, g in enumerate(order):
                 for p in ax.bar(x[i], means[i], BAR_FRAC, zorder=1, **PS.patch_kw(G.look[g], BAR_ALPHA)):
                     PS.inner_edge(p)                    # 斜線の棒の外枠は内側 (棒の高さ = 平均のまま)
             rng = np.random.default_rng(PS.JITTER_SEED)
-            pts = []                                   # 重なった点は y 軸が決まってから横へずらす (#1・#3 と同じ。261205)
+            pts = []                                   # 重なった点は y 軸が決まってから横へずらす (#1・#3 と同じ)
             for i, v in enumerate(data):
                 v = np.asarray(v, float)
                 xs = x[i] + rng.uniform(-PS.DOT_JITTER, PS.DOT_JITTER, len(v))
@@ -1931,18 +1930,18 @@ def fig12_taxon_bar(ctx: dict, G, d: Path, n: int, total: int) -> None:
             hi = _taxon_bar_axis(ax, hi)
             ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
             hb = _draw_significance(ax, G, res, {i: int(x[i]) for i in range(len(order))}, data, 0, hi, order)
-            if hb > hi:                                # ブラケットが入りきらなければ次の段へ上げる (261020 決定・F242/F184)
+            if hb > hi:                                # ブラケットが入りきらなければ次の段へ上げる
                 _taxon_bar_axis(ax, hb)
-                PS.keep_brackets(ax)                   # ブラケットは描いたときの見た目のまま (B2-3 と同じ)
-            for g in empty:                            # 軸の下端から縦書き (枠は描かない: 上限まで達した棒に見えるため。261125 決定)
+                PS.keep_brackets(ax)                   # ブラケットは描いたときの見た目のまま
+            for g in empty:                            # 軸の下端から縦書き (枠は描かない: 上限まで達した棒に見えるため)
                 _floor_note(ax, shown_order.index(g), _floor_of(ctx))
             ax.set_xlim(-0.5, len(shown_order) - 0.5)
             labels = PS.group_xticklabels(ax, _shown_labels(G, shown_order))
-            if t == taxa[0]:                           # 群名はどの図も同じなので、階級ごとに 1 回（260925 指示）
+            if t == taxa[0]:                           # 群名はどの図も同じなので、階級ごとに 1 回
                 _warn_clipped(log, fig, labels)
             ax.set_ylabel("Relative abundance (%)")
-            title = PS.wrap_title(t, PS.group_title_mm(len(shown_order)))   # 軸 + 右余白の幅で折り返す (1〜3 群は 30 mm。261125)
-            if title.count("\n") >= TITLE_MAX_LINES:     # 上余白 13 mm に入るのは 3 行まで (261021・F4)
+            title = PS.wrap_title(t, PS.group_title_mm(len(shown_order)))   # 軸 + 右余白の幅で折り返す (1〜3 群は 30 mm)
+            if title.count("\n") >= TITLE_MAX_LINES:     # 上余白 13 mm に入るのは 3 行まで
                 log(f"  [注意] {rank}: {t} のタイトルが {title.count(chr(10)) + 1} 行になり、上で切れている可能性があります")
             ax.set_title(title, fontsize=PS.TITLE_FS, loc="left", pad=2)
             fig.savefig(pdfs / fname[t])
@@ -1952,7 +1951,7 @@ def fig12_taxon_bar(ctx: dict, G, d: Path, n: int, total: int) -> None:
             vals = dict(zip(order, data))
             for r in res["rows"]:
                 if r["test"] != "not_tested" and np.isnan(r["p"]) and not (vals[r["groupA"]].any() or vals[r["groupB"]].any()):
-                    r.update(p=np.nan, test="not_tested", reason="両群とも全検体で 0")   # 0 ÷ 0 で p が出ない組 (261020)
+                    r.update(p=np.nan, test="not_tested", reason="両群とも全検体で 0")   # 0 ÷ 0 で p が出ない組
                 stat_rows.append(dict(taxon=t, **r))
                 n_sig += r["p"] < 0.05
         pairs = (list(itertools.combinations(order, 2)) if G.method == "tukey"
@@ -1974,11 +1973,11 @@ def fig12_taxon_bar(ctx: dict, G, d: Path, n: int, total: int) -> None:
             f" ({G.method}・タクソンのあいだの補正なし) / 除外検体 {len(excl)} は入れない")
 
 
-# ---------------- #11 ANCOM-BC バブルプロット（260924 決定・README #11） ----------------
-# 261018 決定: 計算を ANCOM-BC (scikit-bio) から ANCOM-BC2 (R ANCOMBC・Dunnett 型) へ移した (理由は README の「ANCOM-BC2 の設定を決めた理由」・lib/ancombc2.R)。
+# ---------------- #11 ANCOM-BC バブルプロット ----------------
+# 計算を ANCOM-BC (scikit-bio) から ANCOM-BC2 (R ANCOMBC・Dunnett 型) へ移した (lib/ancombc2.R)。
 # 設定は lib/ancombc2.R に固定 (pseudo 0・struc_zero TRUE / neg_lb FALSE・BH・mdFDR holm / B 1000・prv_cut 0)
-ANCOM_PRV = 0.0        # 出現率で外さない (261018 決定・既定 0.10 から変更。群の大きさが違う設計で小さい群に偏るため)
-ANCOM_SEED = 0         # mdFDR の乱数の種 (パイプラインのほかの種とそろえる。261018 決定)
+ANCOM_PRV = 0.0        # 出現率で外さない (既定 0.10 から変更。群の大きさが違う設計で小さい群に偏るため)
+ANCOM_SEED = 0         # mdFDR の乱数の種 (パイプラインのほかの種とそろえる)
 ANCOM_B = 1000         # mdFDR の乱数の回数 (lib/ancombc2.R と同じ値。記録用)
 ANCOM_SIZES = [(0.001, "q ≤ 0.001", 70), (0.01, "0.001 < q ≤ 0.01", 38), (0.05, "0.01 < q ≤ 0.05", 16)]
 ANCOM_NS_S = 4         # 有意でない点（灰色の小さな点）
@@ -1986,7 +1985,7 @@ BURD = ["#2166AC", "#4393C3", "#92C5DE", "#D1E5F0", "#F7F7F7", "#FDDBC7", "#F4A5
 
 
 def _ancom_control(ctx: dict, G) -> str | None:
-    c = PC._control_written(ctx["cfg"])                   # control_group だけ (composite は廃止。261021 決定)
+    c = PC._control_written(ctx["cfg"])                   # control_group だけ (composite は廃止)
     if c and c not in G.order:
         raise PC.Stop(f"対照群 '{c}' がデータの群にありません。存在する群: {G.order}")
     return c
@@ -1994,13 +1993,13 @@ def _ancom_control(ctx: dict, G) -> str | None:
 
 def _ancom_run(ctx: dict, G, rank: str, control: str):
     """ANCOM-BC2 の計算 (#11 と #12 で共通。1 回の実行の中では階級ごとに 1 回だけ計算して使い回す)。
-    R ANCOMBC の ancombc2 (Dunnett 型) を lib/ancombc2.R で呼ぶ (261018 決定)。
+    R ANCOMBC の ancombc2 (Dunnett 型) を lib/ancombc2.R で呼ぶ。
     返り値: (結果の表 [taxon, group, ln_fc, SE, W, pvalue, qvalue, diff, passed_ss, sig, struc_zero, zero_in_control,
             zero_in_group, not_tested], 比較する群, 全タクソン数, 検定したタクソン数, n < stats.min_n で外した群 {群: n})。
     sig = diff_robust (疑似カウントの感度解析をすべて通った有意。図の有意はこれだけで決める)。
     構造的ゼロ (片方の群で全検体 0) の組は検定しない。どれか 1 群でも構造的ゼロの属は、ほかの比較も検定されない
-    (ANCOM-BC2 の設計どおり。U7 決定 B1)。その組は not_tested = True (図では空欄)。
-    対照群が n < min_n なら None (261009 決定・D2e)"""
+    (ANCOM-BC2 の設計どおり)。その組は not_tested = True (図では空欄)。
+    対照群が n < min_n なら None"""
     import subprocess
     import tempfile
     cache = ctx.setdefault("_ancom_cache", {})
@@ -2013,7 +2012,7 @@ def _ancom_run(ctx: dict, G, rank: str, control: str):
     X = t[[c for c in t.columns if c not in excl]].T
     n_all = X.shape[1]
     counts = X.index.map(G.label_by_newid).value_counts()
-    # 1 ≤ n < min_n の群は計算から外し、列は残して「n < 3」。n = 0 の群は列も出さない (261020 決定)
+    # 1 ≤ n < min_n の群は計算から外し、列は残して「n < 3」。n = 0 の群は列も出さない
     small = {g: int(counts.get(g, 0)) for g in G.order if 0 < counts.get(g, 0) < G.min_n}
     if counts.get(control, 0) < G.min_n:               # 対照群が足りなければ計算しない
         cache[(rank, control)] = None
@@ -2022,7 +2021,7 @@ def _ancom_run(ctx: dict, G, rank: str, control: str):
     nz = (X > 0).sum()
     X = X.loc[:, (nz > 0) & (nz >= ANCOM_PRV * len(X))]      # 全検体 0 の属は外す (prv_cut 0 でも)
     groups = [g for g in G.order if g in set(X.index.map(G.label_by_newid))]
-    # 各群ちょうど 1 検体ずつだけに出る属は、0 でない検体数 = 群の数で自由度 0 になり、R が p = 1 (差なし)にする (261020 決定・b)。
+    # 各群ちょうど 1 検体ずつだけに出る属は、0 でない検体数 = 群の数で自由度 0 になり、R が p = 1 (差なし)にする。
     # そのとき R が出す NaN・NA・max の警告は、この注記に置き換える
     gi = X.index.map(G.label_by_newid)
     nz_g = (X > 0).groupby(gi).sum()
@@ -2045,9 +2044,9 @@ def _ancom_run(ctx: dict, G, rank: str, control: str):
         log(f"  [注記] {rank}: 各群 1 検体ずつしか出ないため、自由度 0 で p = 1 (差なし) として扱われた属があります: {', '.join(dof0)}")
         noise = ("NaN", "NA が生成", "NAs produced", "max の引数に有限な値", "no non-missing arguments to max")
         warns = [w for w in warns if not any(k in w for k in noise)]
-    if len(groups) == 2:                               # 2 群では ANCOMBC が必ずこの 2 行を出す (主解析を使うので想定どおり。261020)
+    if len(groups) == 2:                               # 2 群では ANCOMBC が必ずこの 2 行を出す (主解析を使うので想定どおり)
         warns = [w for w in warns if "< 3 categories" not in w and "will be deactivated" not in w]
-    for w in warns:                                    # 収束しないなどの R の警告は残す (261018 決定・O7)
+    for w in warns:                                    # 収束しないなどの R の警告は残す
         log(f"  [注意] {rank}: ANCOM-BC2 (R) の警告: {w}")
     zero = {g: zi[f"structural_zero (grp = {code[g]})"].astype(bool) for g in groups}
     comps = [g for g in groups if g != control]
@@ -2055,7 +2054,7 @@ def _ancom_run(ctx: dict, G, rank: str, control: str):
     for tx in zi.index:
         for g in comps:
             zc, zg = bool(zero[control][tx]), bool(zero[g][tx])
-            r = dict(taxon=tx, group=g, n_control=int(counts[control]), n_group=int(counts[g]),   # 計算に使った検体数 (除外後。261021・F2)
+            r = dict(taxon=tx, group=g, n_control=int(counts[control]), n_group=int(counts[g]),   # 計算に使った検体数 (除外後)
                      zero_in_control=zc, zero_in_group=zg, struc_zero=zc or zg)
             c = f"grp{code[g]}"
             if tx in dn.index:
@@ -2075,7 +2074,7 @@ def _ancom_run(ctx: dict, G, rank: str, control: str):
 
 def _ancom_draw(G, d: Path, name: str, rank: str, res, comps: list, small: dict, control: str, rows: list,
                 base_mean, log):
-    """#11・#12 共通の描画 (261009 決定: #11 にも対照群の平均相対存在量の列を入れる。#12 と同じ形)。
+    """#11・#12 共通の描画 (#11 にも対照群の平均相対存在量の列を入れる。#12 と同じ形)。
     列 = 群の並びどおり (対照群の列 = 存在量、他 = バブル)。返り値: (図の幅, 図の高さ, 載せた行の結果)"""
     from matplotlib.colors import LinearSegmentedColormap, Normalize
     cmap_fc = LinearSegmentedColormap.from_list("BuRd", BURD)
@@ -2087,7 +2086,7 @@ def _ancom_draw(G, d: Path, name: str, rank: str, res, comps: list, small: dict,
     A = np.log10(base_mean.reindex(rows).fillna(0).to_numpy() + HEAT_PSEUDO)
 
     W, H = PS.MM_PER_GROUP, HEAT_ROW_MM
-    cols = [g for g in G.order if g == control or g in comps or g in small]   # 計算から外した群も列は残す（261009）   # 対照群の列は群の並び (group_order) どおりの位置（261007 決定・案 B）
+    cols = [g for g in G.order if g == control or g in comps or g in small]   # 計算から外した群も列は残す   # 対照群の列は群の並び (group_order) どおりの位置
     jc = cols.index(control)
     ax_w, ax_h = W * len(cols), H * len(rows)
     name_w = max(PS.text_mm(tx, PS.XLABEL_FS) for tx in rows) + 2
@@ -2109,17 +2108,17 @@ def _ancom_draw(G, d: Path, name: str, rank: str, res, comps: list, small: dict,
         ax.add_patch(Rectangle((jc - 0.5, i - 0.5), 1, 1, fc=cmap_ab(norm_ab(A[i])), lw=0, zorder=1))   # 対照群の存在量
         v = vals[i]
         ax.text(jc, i, f"{v:.1f}" if v >= 0.1 else ("<0.1" if v > 0 else "0"), ha="center", va="center",
-                fontsize=PS.FS_CELL, color="white", zorder=3)     # 値 (%)・文字は白（261007 指示）
+                fontsize=PS.FS_CELL, color="white", zorder=3)     # 値 (%)・文字は白
         for g in comps:
             j = cols.index(g)
             q, v = Q.loc[tx, g], L.loc[tx, g]
             r = SZ.loc[(tx, g)]
-            if r["struc_zero"]:                       # 構造的ゼロ → 白抜き (BC2 では q が無いので先に判定する。261018)
+            if r["struc_zero"]:                       # 構造的ゼロ → 白抜き (BC2 では q が無いので先に判定する)
                 _struc_mark(ax, j, i, r)
                 continue
-            if r["not_tested"] or pd.isna(q):         # ほかの群の構造的ゼロで検定されなかった組 → 空欄 (U7 B1)
+            if r["not_tested"] or pd.isna(q):         # ほかの群の構造的ゼロで検定されなかった組 → 空欄
                 continue
-            if r["sig"]:                              # 有意 = diff_robust (感度解析を通ったもの。261014 D3)
+            if r["sig"]:                              # 有意 = diff_robust (感度解析を通ったもの)
                 sz = next(z for th, _, z in ANCOM_SIZES if q <= th)
                 ax.scatter(j, i, s=sz, color=cmap_fc(norm_fc(v)), edgecolors=PS.GREY, linewidths=0.3, zorder=2)
             else:
@@ -2145,17 +2144,17 @@ def _ancom_draw(G, d: Path, name: str, rank: str, res, comps: list, small: dict,
     for x0, norm, cmap, label, ticks in ((PS.MARGIN_L, norm_ab, cmap_ab, "Relative abundance (%)",
                                           range(HEAT_VMIN, HEAT_VMAX + 1)),
                                          (cb2_x, norm_fc, cmap_fc, "Log fold change", [-vmax, -step, 0, step, vmax])):
-        ext = cb_len * 0.05 if x0 == PS.MARGIN_L else 0.0   # 存在量のバーだけ、三角を本体の下に足す (261019 決定・案 b)
+        ext = cb_len * 0.05 if x0 == PS.MARGIN_L else 0.0   # 存在量のバーだけ、三角を本体の下に足す
         cax = fig.add_axes([x0 / fig_w, (PS.MARGIN_B + ax_h - cb_len - ext) / fig_h, cb_w / fig_w, (cb_len + ext) / fig_h])
         cb = fig.colorbar(matplotlib.cm.ScalarMappable(norm=norm, cmap=cmap), cax=cax,
-                          extend="min" if x0 == PS.MARGIN_L else "neither")   # 存在量だけ下端に三角 (261016 決定)
+                          extend="min" if x0 == PS.MARGIN_L else "neither")   # 存在量だけ下端に三角
         cax.yaxis.set_ticks_position("left")
         cax.yaxis.set_label_position("left")
         cb.outline.set_visible(False)
         cb.set_label(label, fontsize=PS.FS_CBAR)
         cb.ax.tick_params(labelsize=PS.FS_CBAR, length=2)
         cb.set_ticks(list(ticks))
-        if x0 == PS.MARGIN_L:                     # 存在量の目盛は % (261016 決定・E6d)
+        if x0 == PS.MARGIN_L:                     # 存在量の目盛は %
             cb.set_ticklabels(_pct_ticklabels())
     fig.savefig(_fig_dir(d, name) / f"{name}.pdf")
     matplotlib.pyplot.close(fig)
@@ -2163,7 +2162,7 @@ def _ancom_draw(G, d: Path, name: str, rank: str, res, comps: list, small: dict,
     return fig_w, fig_h, sub
 
 def fig13_ancombc(ctx: dict, G, d: Path, n: int, total: int) -> None:
-    """#11 ANCOM-BC バブルプロット (階級ごとに 1 枚)。計算は R ANCOMBC の ancombc2 (Dunnett 型・lib/ancombc2.R。261018 に scikit-bio の ancombc から移した)。
+    """#11 ANCOM-BC バブルプロット (階級ごとに 1 枚)。計算は R ANCOMBC の ancombc2 (Dunnett 型・lib/ancombc2.R。scikit-bio の ancombc から移した)。
     列 = 比較 (対照群 vs 各群・群名だけ)、行 = タクソン、色 = ln fold change (Tol BuRd・0 が白)、
     円の大きさ = q の 3 段階 (mdFDR 補正後)。有意 = diff_robust (感度解析を通ったもの)。有意でないものは灰色の小さな点。
     載せるタクソン = 比較から交互に 1 つずつ、有意 (diff_robust) の中から |ln fold change| の大きい順に、全体で ancombc_top_n 個。
@@ -2182,17 +2181,17 @@ def fig13_ancombc(ctx: dict, G, d: Path, n: int, total: int) -> None:
         name = f"11_ancombc_{rank}"
         log.step("10", n, total, False, f"#11 ANCOM-BC ({k}/{len(ranks)})", f"{name}.pdf")
         run_ = _ancom_run(ctx, G, rank, control)
-        if run_ is None:                               # 対照群が n < stats.min_n（261009 決定・D2e）
+        if run_ is None:                               # 対照群が n < stats.min_n
             log(f"  [注意] {rank}: 対照群 {control} の検体数が stats.min_n ({G.min_n}) 未満のため、#11 は描きません")
             continue
         res, comps, n_all, n_test, small = run_
-        # 計算から外した群（n < stats.min_n）も列としては残し、帯の中に「n < 3」と書く（261009 決定）
+        # 計算から外した群（n < stats.min_n）も列としては残し、帯の中に「n < 3」と書く
         pcomps = [g for g in G.order if g != control and (g in comps or g in small)]
         if small and k == 1:
             log(f"  [注記] n < {G.min_n} のため ANCOM-BC の計算から外した群があります (列は残し、帯に n < {G.min_n} と書きます): "
                 + ", ".join(f"{g} (n = {m})" for g, m in small.items()))
-        # 載せるタクソン = 比較から交互に 1 つずつ、|ln fold change| の大きい順に、全体で top_n 個（260924 決定・案 B）。
-        # 行数を決まった数（既定は 12 = 軸高 48 mm ÷ 4 mm）にして、図の高さを他の図とそろえる。all なら有意の属を全部 (261021)
+        # 載せるタクソン = 比較から交互に 1 つずつ、|ln fold change| の大きい順に、全体で top_n 個。
+        # 行数を決まった数（既定は 12 = 軸高 48 mm ÷ 4 mm）にして、図の高さを他の図とそろえる。all なら有意の属を全部
         queue = {}
         for g in comps:
             r = res[(res.group == g) & res.sig & ~res.struc_zero]
@@ -2209,7 +2208,7 @@ def fig13_ancombc(ctx: dict, G, d: Path, n: int, total: int) -> None:
         sub = res[res.taxon.isin(pick)]
         L = sub.pivot(index="taxon", columns="group", values="ln_fc").reindex(columns=pcomps)
         Q = sub.pivot(index="taxon", columns="group", values="qvalue").reindex(columns=pcomps)
-        rows = []                                          # 選ばれた比較ごとにまとめ、その中は増加 → 減少（260924 指示）
+        rows = []                                          # 選ばれた比較ごとにまとめ、その中は増加 → 減少
         for g in comps:
             mem = [tx for tx in L.index if chosen_by[tx] == g]
             up = sorted([tx for tx in mem if L.loc[tx, g] > 0], key=lambda tx: -L.loc[tx, g])
@@ -2218,7 +2217,7 @@ def fig13_ancombc(ctx: dict, G, d: Path, n: int, total: int) -> None:
         cd = _csv_dir(d, name)
         _ancom_all_csv(res, control, cd / f"{name}.all.csv")
         if not rows:
-            log(f"  [注記] {rank}: 有意 (diff_robust) のタクソンが無いため、図は描きません")   # 261019・F014・F050・F189
+            log(f"  [注記] {rank}: 有意 (diff_robust) のタクソンが無いため、図は描きません")
             continue
         ra, _, _ = _taxa_relative(ctx, rank)
         base_mean = ra.loc[:, ra.columns.map(G.label_by_newid) == control].mean(axis=1) / 100
@@ -2235,7 +2234,7 @@ def fig13_ancombc(ctx: dict, G, d: Path, n: int, total: int) -> None:
 
 
 def fig14_ancombc_summary(ctx: dict, G, d: Path, n: int, total: int) -> None:
-    """#12 ANCOM-BC まとめ (階級ごとに 1 枚。261007 追加)。#11 と同じ ANCOM-BC2 の結果に、対照群での存在量を 1 列のヒートマップで足す。
+    """#12 ANCOM-BC まとめ (階級ごとに 1 枚)。#11 と同じ ANCOM-BC2 の結果に、対照群での存在量を 1 列のヒートマップで足す。
     載せるタクソン = どれかの比較で有意 (diff_robust) のもの。上から対照群の平均相対存在量の多い順に、ancombc_summary_top_n 個。
     左から: 存在量のカラーバー / ln fold change のカラーバー / バブル (列 = 対照群 vs 各群。#11 と同じ描き方)/
     対照群の平均相対存在量 1 列 (log10(x + 1e-6)・範囲 −3〜0・viridis の 0〜95%。#8 と同じ目盛り)/ タクソン名。"""
@@ -2248,7 +2247,7 @@ def fig14_ancombc_summary(ctx: dict, G, d: Path, n: int, total: int) -> None:
         return
     _, ranks = _plot_cfg(ctx)
     raw_n = cfg["plotting"]["ancombc_summary_top_n"]
-    top_n = _top_n_or_all(ctx, "ancombc_summary_top_n")   # all = 有意 (diff_robust) のタクソンを全部載せる（261007 追加）
+    top_n = _top_n_or_all(ctx, "ancombc_summary_top_n")   # all = 有意 (diff_robust) のタクソンを全部載せる
     top_n = None if top_n == math.inf else top_n
     cmap_fc = LinearSegmentedColormap.from_list("BuRd", BURD)
     cmap_ab = PS.viridis()                             # #8 と同じ（viridis の 0〜95%）
@@ -2257,7 +2256,7 @@ def fig14_ancombc_summary(ctx: dict, G, d: Path, n: int, total: int) -> None:
         name = f"12_ancombc-summary_{rank}"
         log.step("10", n, total, False, f"#12 ANCOM-BC まとめ ({k}/{len(ranks)})", f"{name}.pdf")
         run_ = _ancom_run(ctx, G, rank, control)
-        if run_ is None:                               # 対照群が n < stats.min_n（261009 決定・D2e）
+        if run_ is None:                               # 対照群が n < stats.min_n
             log(f"  [注意] {rank}: 対照群 {control} の検体数が stats.min_n ({G.min_n}) 未満のため、#12 は描きません")
             continue
         res, comps, n_all, n_test, small = run_
@@ -2269,17 +2268,17 @@ def fig14_ancombc_summary(ctx: dict, G, d: Path, n: int, total: int) -> None:
         base_mean = ra.loc[:, grp == control].mean(axis=1) / 100            # 対照群の平均相対存在量（割合）
         sig = sorted(set(res.loc[res.sig & ~res.struc_zero, "taxon"]))
         cd = _csv_dir(d, name)
-        _ancom_all_csv(res, control, cd / f"{name}.all.csv")    # #11 を描かない設定でも計算条件と検体数を残す (261021・F2)
+        _ancom_all_csv(res, control, cd / f"{name}.all.csv")    # #11 を描かない設定でも計算条件と検体数を残す
         if not sig:
             log(f"  [注記] {rank}: 有意 (diff_robust) のタクソンが無いため、図は描きません")
             continue
-        rows = sorted(sig, key=lambda tx: -base_mean.get(tx, 0.0))[:top_n]  # 対照群で多い順（261007 決定）。None = all
+        rows = sorted(sig, key=lambda tx: -base_mean.get(tx, 0.0))[:top_n]  # 対照群で多い順。None = all
         fig_w, fig_h, sub = _ancom_draw(G, d, name, rank, res, comps, small, control, rows, base_mean, log)
         sub.merge((base_mean * 100).rename(f"mean_relative_abundance_{control}").rename_axis("taxon").reset_index(), on="taxon") \
             .to_csv(cd / f"{name}.plotted.csv", index=False)
         log(f"  {rank}: 有意 (diff_robust) のタクソン {len(sig)} 個 (検定 {n_test} / {n_all})のうち、{control} で多い順に "
             f"{len(rows)} 行 (ancombc_summary_top_n = {raw_n})/ 図 {fig_w:.0f} × {fig_h:.0f} mm")
-        # 増加・減少の内訳（261009 決定・D9 a）: 対照群で多い属から選ぶので、絞ると主に減少が載る
+        # 増加・減少の内訳: 対照群で多い属から選ぶので、絞ると主に減少が載る
         hit = res[res.sig & ~res.struc_zero]
         shown = hit[hit.taxon.isin(rows)]
         cnt = {"scope": ["all_significant", "plotted"], "taxa": [len(sig), len(rows)],
@@ -2292,16 +2291,16 @@ def fig14_ancombc_summary(ctx: dict, G, d: Path, n: int, total: int) -> None:
 
 
 def _ancom_method_text(ctx: dict) -> str:
-    """ログに残す計算条件 (261018・BC2)。"""
+    """ログに残す計算条件 (BC2)。"""
     v = next((r[0].attrs.get("ancombc_version", "?") for r in ctx.get("_ancom_cache", {}).values() if r), "?")
     return (f"ANCOM-BC2: R ANCOMBC {v}・Dunnett 型 (対照群 vs 各群。2 群のときは主解析で mdFDR なし)・疑似カウントなし (感度解析 0.1・0.5・1 を通った有意 = diff_robust)・"
             f"構造的ゼロは全検体 0 の群・BH・mdFDR holm (B = {ANCOM_B})・出現率で外さない・乱数の種 {ANCOM_SEED}・ln fold change (自然対数)")
 
 
 def _ancom_all_csv(res, control: str, path: Path) -> None:
-    """全タクソン × 比較の結果 (261018: BC2 の列に変更)。"""
+    """全タクソン × 比較の結果 (BC2 の列に変更)。"""
     v = res.attrs.get("ancombc_version", "")
-    two = res.group.nunique() == 1                      # 2 群のときは主解析 (mdFDR なし。261020 決定)
+    two = res.group.nunique() == 1                      # 2 群のときは主解析 (mdFDR なし)
     res.assign(control=control, log_base="natural (ln)",
                method="ANCOM-BC2 primary (R ANCOMBC)" if two else "ANCOM-BC2 Dunnett (R ANCOMBC)", ancombc_version=v,
                pseudo=0, sensitivity="0.1, 0.5, 1", p_adjust="BH", mdfdr="none" if two else f"holm (B = {ANCOM_B})", prv_cut=ANCOM_PRV,
@@ -2312,9 +2311,9 @@ def _ancom_all_csv(res, control: str, path: Path) -> None:
 
 
 def _struc_mark(ax, x, y, r) -> None:
-    """構造的ゼロの組の印 (261009・D5a。検定はせず、片方の群で検出されないことを示す)。
-    白抜きの円: 比べる群で未検出 = 減少の色 (BuRd の青端)、対照群で未検出 = 増加の色 (赤端)、両方 = 灰色 (261009 決定・案 ②)。
-    構造的ゼロの属は #11・#12 の行の候補にしない (261009 決定・案 a。q が擬似カウントで決まるため)。"""
+    """構造的ゼロの組の印 (検定はせず、片方の群で検出されないことを示す)。
+    白抜きの円: 比べる群で未検出 = 減少の色 (BuRd の青端)、対照群で未検出 = 増加の色 (赤端)、両方 = 灰色。
+    構造的ゼロの属は #11・#12 の行の候補にしない (q が擬似カウントで決まるため)。"""
     c = "#BBBBBB" if (r.zero_in_group and r.zero_in_control) else (BURD[0] if r.zero_in_group else BURD[-1])
     ax.scatter(x, y, s=ANCOM_SIZES[1][2], facecolors="none", edgecolors=c, linewidths=1.0, zorder=2)
 
@@ -2326,7 +2325,7 @@ def _ancom_legend(path: Path) -> None:
     h = [Line2D([], [], ls="", marker="o", ms=np.sqrt(sz), markerfacecolor="#BBBBBB", markeredgecolor=PS.GREY,
                 markeredgewidth=0.3, label=lab) for _, lab, sz in ANCOM_SIZES]
     h.append(Line2D([], [], ls="", marker="o", ms=np.sqrt(ANCOM_NS_S), color="#BBBBBB", label="n.s."))
-    # 構造的ゼロの白抜きの見本は載せない (261019 決定・案 a。ANCOM-BC2 ではどれか 1 群でも構造的ゼロの属は検定されず
+    # 構造的ゼロの白抜きの見本は載せない (ANCOM-BC2 ではどれか 1 群でも構造的ゼロの属は検定されず
     # 行に選ばれないので、図に白抜きは出ない。描く処理 _struc_mark は念のため残す)
     fig = matplotlib.pyplot.figure(figsize=(60 * PS.MM, fig_h * PS.MM))
     lg = fig.legend(handles=h, fontsize=PS.FS_LEGEND, frameon=False, loc="upper left", title="q (mdFDR)",

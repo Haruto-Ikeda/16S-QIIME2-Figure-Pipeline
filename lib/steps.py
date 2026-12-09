@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""steps.py — 各ステップ本体 (01〜09)。番号・出力名はアーカイブ準拠。
+"""steps.py — 各ステップ本体 (01〜09)。番号・出力名は以前の版と同じ。
 
 各関数は (ctx) を受け取る。ctx は run_16s.py が組み立てる dict:
   exp, base, out, cfg, log
@@ -21,16 +21,16 @@ def threads_arg(cfg: dict, style: str) -> str:
     """config の `threads` (0 = 全コア)を各コマンドの流儀に変換する。
     style="zero": 0 が全コア (dada2 / classify-sklearn の n_jobs)
     style="auto": 'auto' が全コア (phylogeny / core-metrics)"""
-    t = cfg["threads"]                     # 必須 (check_config で確かめ済み。261021)
+    t = cfg["threads"]                     # 必須 (check_config で確かめ済み)
     if t <= 0:
         return "0" if style == "zero" else "auto"
     return str(t)
 
 
-RUN_DIR_RE = re.compile(r"^\d{6}_(M\d{4})$")          # ランのフォルダ名 <YYMMDD>_M<4 桁> (261021 決定・1-2)
-ID_RE = re.compile(r"^M(\d{4})P(\d{4})N(\d{4})$")      # 検体の ID (261021 決定・②)
-N_RE = re.compile(r"^N(\d{4})$")                        # absent_ok の書き方 (その CSV の中の No.。261022 決定で各 CSV の中へ)
-CSV_NAME_RE = re.compile(r"^\d{6}_(\d{4})_.+\.csv$")   # 検体情報 CSV のファイル名 <YYMMDD>_<P 4 桁>_…csv (3-4)
+RUN_DIR_RE = re.compile(r"^\d{6}_(M\d{4})$")          # ランのフォルダ名 <YYMMDD>_M<4 桁>
+ID_RE = re.compile(r"^M(\d{4})P(\d{4})N(\d{4})$")      # 検体の ID
+N_RE = re.compile(r"^N(\d{4})$")                        # absent_ok の書き方 (その CSV の中の No.)
+CSV_NAME_RE = re.compile(r"^\d{6}_(\d{4})_.+\.csv$")   # 検体情報 CSV のファイル名 <YYMMDD>_<P 4 桁>_…csv
 RUN_KEYS = ("threads", "runs", "sample_info", "diversity", "classifier", "taxonomy")   # 解析し直しの形 (ア) だけで使うキー (絞り込みでは none)
 
 
@@ -39,7 +39,7 @@ def _die(msg: str) -> None:
 
 
 def abs_path(raw, key: str) -> Path:
-    """config のパス。~ で始まるパスか絶対パスだけ受け付け、相対パスは止める (261021 決定・ウ 案 A)。"""
+    """config のパス。~ で始まるパスか絶対パスだけ受け付け、相対パスは止める。"""
     if not isinstance(raw, str) or not raw.strip():
         _die(f"config の {key} はパスで書いてください (現在: {raw!r})")
     p = Path(raw.strip()).expanduser()
@@ -53,7 +53,7 @@ def is_none(v) -> bool:
 
 
 def mode(cfg: dict) -> str:
-    """config の形 (261021 決定・7-1。261022 に雛形を 1 つにまとめた)。
+    """config の形。
     runs: と parent: はどちらも必須で、使わない方は none と書く。runs: = 解析し直し (ア。01〜10)、parent: = 絞り込み (イ。10 だけ)。"""
     for k in ("runs", "parent", "select"):
         if k not in cfg:
@@ -66,16 +66,16 @@ def mode(cfg: dict) -> str:
 
 
 def classifier_path(cfg: dict) -> Path:
-    """分類器のパス (261015 決定・E4a)。~ で始まるパスか絶対パスだけ受け付け、相対パスは止める。"""
+    """分類器のパス。~ で始まるパスか絶対パスだけ受け付け、相対パスは止める。"""
     p = abs_path((cfg.get("classifier") or {}).get("path"), "classifier.path")
-    if not p.exists():                     # 01 の前に止める (261021・C7。以前は 01〜07 のあとの 08 で初めて確かめていた)
-        guide = Path(__file__).resolve().parent.parent / "MANUAL.md"   # パイプラインの置き場所から計算 (261019 決定・移植性。261027 に手引きの §2 へ)
+    if not p.exists():                     # 01 の前に止める (以前は 01〜07 のあとの 08 で初めて確かめていた)
+        guide = Path(__file__).resolve().parent.parent / "MANUAL.md"   # パイプラインの置き場所から計算 (移植性のため)
         raise SystemExit(f"  [エラー] 分類器がありません: {p}\n  ※ {guide} の「2. 分類器」を見て、置き場所と config の classifier.path を確かめてください")
     return p
 
 
 def rarefaction_seed(cfg: dict) -> int:
-    """希薄化 (07 core-metrics)の乱数の種 (261009 決定・D11a)。config に明示が無ければ止める。"""
+    """希薄化 (07 core-metrics)の乱数の種。config に明示が無ければ止める。"""
     seed = (cfg.get("diversity") or {}).get("random_seed")
     if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
         raise SystemExit(f"  [エラー] config の diversity.random_seed を 0 以上の整数で書いてください (現在: {seed!r})")
@@ -97,7 +97,7 @@ def _none_or_list(v, key: str, pat: re.Pattern, form: str) -> list[str]:
 
 
 def runs_of(cfg: dict) -> list[dict]:
-    """config の runs: を確かめ、[{name, m, path, fastq, sheet, qc, exclude}] を返す (261021 決定・①⑥)。"""
+    """config の runs: を確かめ、[{name, m, path, fastq, sheet, qc, exclude}] を返す。"""
     runs = cfg.get("runs")
     if not isinstance(runs, list) or not runs:
         _die(f"config の runs: は使うランのリスト (1 つ以上) で書いてください (現在: {runs!r})")
@@ -135,12 +135,12 @@ def runs_of(cfg: dict) -> list[dict]:
 
 
 def sample_info_of(cfg: dict) -> dict[int, dict]:
-    """config の sample_info: (CSV のリスト) を確かめ、{P 番号: {path, absent_ok (No. の集合)}} を返す (261021 決定・③)。
-    各 CSV に path と absent_ok (その CSV の検体のうち FASTQ が無くてよい No.。N0001 の形か none) を書く (261022 決定)。
+    """config の sample_info: (CSV のリスト) を確かめ、{P 番号: {path, absent_ok (No. の集合)}} を返す。
+    各 CSV に path と absent_ok (その CSV の検体のうち FASTQ が無くてよい No.。N0001 の形か none) を書く。
     中身の照合 (2 行目の Project No.・No. の重複など) は 01 で行う。"""
     v = cfg.get("sample_info")
     if isinstance(v, dict):
-        _die("config の sample_info: はリストにして、各 CSV に path と absent_ok を書いてください (261022 に形を変更。1 つでもリスト)")
+        _die("config の sample_info: はリストにして、各 CSV に path と absent_ok を書いてください (1 つでもリスト)")
     if not isinstance(v, list) or not v:
         _die(f"config の sample_info: は検体情報 CSV のリスト (1 つ以上) で書いてください (現在: {v!r})")
     out = {}
@@ -163,7 +163,7 @@ def sample_info_of(cfg: dict) -> dict[int, dict]:
 
 
 def parent_of(cfg: dict) -> Path:
-    """絞り込み (イ) の親の実験 (261021 決定・⑦)。親は 01〜09 を行った実験だけ (入れ子にしない)。"""
+    """絞り込み (イ) の親の実験。親は 01〜09 を行った実験だけ (入れ子にしない)。"""
     p = abs_path(cfg.get("parent"), "parent")
     q = p / "output/16S/Qiime2"
     if not (p / "input/16S/config.yaml").is_file() or not (q / "07_diversity").is_dir() or not (q / "09_taxonomy").is_dir():
@@ -183,11 +183,11 @@ def with_parent(cfg: dict) -> dict:
 
 
 def check_config(cfg: dict) -> str:
-    """01〜09 の config を 01 の前に確かめる。すべて必須で、書いていなければ止める (261021 決定・C4/C6)。返り値: 形 (runs / parent)。"""
+    """01〜09 の config を 01 の前に確かめる。すべて必須で、書いていなければ止める。返り値: 形 (runs / parent)。"""
     if "quality_control" in cfg:
-        _die("config の quality_control は、runs: の各ランの中へ移しました (261021。ランごとに書きます)")
+        _die("config の quality_control は、runs: の各ランの中へ移しました (ランごとに書きます)")
     if "absent_ok" in cfg:
-        _die("config の absent_ok は、sample_info: の各 CSV の中へ移しました (261022。その CSV の No. を N0001 の形で書きます)")
+        _die("config の absent_ok は、sample_info: の各 CSV の中へ移しました (その CSV の No. を N0001 の形で書きます)")
     md = mode(cfg)
     if md == "parent":
         miss = [k for k in RUN_KEYS if k != "runs" and k not in cfg]
@@ -203,7 +203,7 @@ def check_config(cfg: dict) -> str:
         v = sel.get("Group_name")
         if "Group_name" not in sel or not ((isinstance(v, str) and v.strip().lower() == "all") or (isinstance(v, list) and v)):
             _die(f"config の select.Group_name は使う値のリストか all で書いてください (現在: {v!r})")
-        # Subgroup_name: none = サブグループを使わない (検体は絞らない)。all = 全部使う。リスト = その値だけ (2.0.2・261204 本人決定)
+        # Subgroup_name: none = サブグループを使わない (検体は絞らない)。all = 全部使う。リスト = その値だけ (2.0.2)
         v = sel.get("Subgroup_name")
         if "Subgroup_name" not in sel or not ((isinstance(v, str) and v.strip().lower() in ("all", "none")) or (isinstance(v, list) and v)):
             _die(f"config の select.Subgroup_name は、使う値のリスト・all (全部使う)・none (サブグループを使わない) のどれかで書いてください (現在: {v!r})")
@@ -258,21 +258,21 @@ def check_config(cfg: dict) -> str:
 
 # ============================================================ 02 Import
 def _runs_sorted(cfg: dict) -> list[dict]:
-    """ランを M の順に (6-9: 各ランの表は ID の順に並ぶので、M の順につなげば全体が ID の順になる)。"""
+    """ランを M の順に (各ランの表は ID の順に並ぶので、M の順につなげば全体が ID の順になる)。"""
     return sorted(runs_of(cfg), key=lambda r: r["m"])
 
 
 def step02_import(ctx: dict) -> None:
-    """ランごとに FASTQ を読み込む (261022・6-6: manifest 形式。exclude した検体は読み込まない)。
+    """ランごとに FASTQ を読み込む (manifest 形式。exclude した検体は読み込まない)。
     FASTQ の名前・SampleSheet・検体情報の照合は 01 で済ませてある。"""
     log, out, cfg = ctx["log"], ctx["out"], ctx["cfg"]
     log.head("02. Import (データの読み込み)")
-    C.check(ctx, "02", 1, 4, "manifest の生成", "<ラン>/manifest.tsv, demux.qza")   # 条件の照合（261014 E1a）
+    C.check(ctx, "02", 1, 4, "manifest の生成", "<ラン>/manifest.tsv, demux.qza")   # 条件の照合
     md = pd.read_csv(out / "01_metadata" / "sample-metadata.txt", sep="\t", dtype=str)
     for r in _runs_sorted(cfg):
         log(f"[{r['name']}]")
         d = out / "02_import" / r["m"]
-        d.mkdir(parents=True, exist_ok=True)   # ステップ冒頭で明示（アーカイブ準拠）
+        d.mkdir(parents=True, exist_ok=True)   # ステップ冒頭で明示（以前の版と同じ）
         manifest, demux_qza, demux_qzv = d / "manifest.tsv", d / "demux.qza", d / "demux.qzv"
 
         # 1/4 manifest (01 の表に残った検体 = exclude を除いた検体)
@@ -308,7 +308,7 @@ def step02_import(ctx: dict) -> None:
 
 # ============================================================ 03 DADA2
 def step03_dada2(ctx: dict) -> None:
-    """QC・マージ (denoise) をランごとに (6-1)。ランが 2 つ以上なら 03_merge/ でつなげる。出力名はアーカイブ準拠。
+    """QC・マージ (denoise) をランごとに。ランが 2 つ以上なら 03_merge/ でつなげる。出力名は以前の版と同じ。
     2026.7 の変更 3 点を反映:
     ① `--o-base-transition-stats` が必須出力に加わった (公式＝マニュアル)
     ② `feature-table summarize` は `--o-summary` ＋ 頻度 2 出力 ＋ `--m-metadata-file` (公式＝マニュアル)
@@ -316,7 +316,7 @@ def step03_dada2(ctx: dict) -> None:
     """
     log, out, cfg = ctx["log"], ctx["out"], ctx["cfg"]
     log.head("03. DADA2 (データの品質管理)")
-    C.check(ctx, "03", 1, 7, "DADA2 実行結果ファイルの生成", "<ラン>/table.qza, rep-seqs.qza, denoising-stats.qza, base-transition-stats.qza")   # 条件の照合（261014 E1a）
+    C.check(ctx, "03", 1, 7, "DADA2 実行結果ファイルの生成", "<ラン>/table.qza, rep-seqs.qza, denoising-stats.qza, base-transition-stats.qza")   # 条件の照合
     threads = threads_arg(cfg, "zero")
     md = out / "01_metadata" / "sample-metadata.txt"
     runs = _runs_sorted(cfg)
@@ -324,7 +324,7 @@ def step03_dada2(ctx: dict) -> None:
         log(f"[{r['name']}]")
         qc, m = r["qc"], r["m"]
         d = out / "03_dada2" / m
-        d.mkdir(parents=True, exist_ok=True)   # ステップ冒頭で明示（アーカイブ準拠）
+        d.mkdir(parents=True, exist_ok=True)   # ステップ冒頭で明示（以前の版と同じ）
         demux = out / "02_import" / m / "demux.qza"
         table, seqs = d / "table.qza", d / "rep-seqs.qza"
         stats, trans = d / "denoising-stats.qza", d / "base-transition-stats.qza"
@@ -379,10 +379,10 @@ def step03_dada2(ctx: dict) -> None:
             "--o-visualization", str(stats_qzv),
         ])
 
-        # 7/7 denoising-stats.tsv（export は stats.tsv を吐くので改名する。アーカイブ準拠）
+        # 7/7 denoising-stats.tsv（export は stats.tsv を吐くので改名する。以前の版と同じ）
         stats_tsv = d / "denoising-stats.tsv"
         if not stats_tsv.exists():
-            log.step("03", 7, 7, False, "品質統計ファイルの .tsv 化", stats_tsv.name)   # 改名後の名前を出す (261019・F258)
+            log.step("03", 7, 7, False, "品質統計ファイルの .tsv 化", stats_tsv.name)   # 改名後の名前を出す
             Q.run(log, "03", 7, 7, "品質統計ファイルの .tsv 化", [d / "stats.tsv"], [
                 "tools", "export", "--input-path", str(stats), "--output-path", str(d),
             ], force=True, quiet_head=True)
@@ -398,22 +398,22 @@ def step03_dada2(ctx: dict) -> None:
 
 
 def merged(ctx: dict) -> dict[str, Path]:
-    """04 以降が読む 03 の出力 (table・rep-seqs・denoising-stats.tsv)。ランが 1 つならそのラン、2 つ以上なら 03_merge/ (6-4)。"""
+    """04 以降が読む 03 の出力 (table・rep-seqs・denoising-stats.tsv)。ランが 1 つならそのラン、2 つ以上なら 03_merge/。"""
     runs = runs_of(ctx["cfg"])
     d = ctx["out"] / ("03_merge" if len(runs) > 1 else f"03_dada2/{runs[0]['m']}")
     return {"table": d / "table.qza", "rep-seqs": d / "rep-seqs.qza", "stats": d / "denoising-stats.tsv"}
 
 
 def _merge_runs(ctx: dict, runs: list[dict]) -> None:
-    """ランの表と代表配列をつなげる (6-1・6-9)。trim_left がランどうしでそろっているかは確かめない
-    (261026 決定: 結合前の位置の検査はやめた。そろえるのは config を書く人。雛形のコメントにタグ分けのランは 23・22 と書いてある)。"""
+    """ランの表と代表配列をつなげる。trim_left がランどうしでそろっているかは確かめない
+    (結合前の位置の検査はやめた。そろえるのは config を書く人。雛形のコメントにタグ分けのランは 23・22 と書いてある)。"""
     log, out = ctx["log"], ctx["out"]
     log("")
     log(f"[結合: {' + '.join(r['m'] for r in runs)}]")
     d = out / "03_merge"
     d.mkdir(parents=True, exist_ok=True)
     table, seqs, stats = d / "table.qza", d / "rep-seqs.qza", d / "denoising-stats.tsv"
-    src = [out / "03_dada2" / r["m"] for r in runs]   # M の順 = ID の順 (6-9)
+    src = [out / "03_dada2" / r["m"] for r in runs]   # M の順 = ID の順
 
     # 1/3 table（重なる検体は 01 で止めているので、既定の overlap-method = error のまま）
     Q.run(log, "03", 1, 3, "リード数ファイルの結合", [table],
@@ -443,17 +443,17 @@ def read_denoising_stats(path: Path) -> pd.DataFrame:
 
 # ============================================================ 04 Relabel
 def step04_relabel(ctx: dict) -> None:
-    """サンプル名を newID に付け替える (マニュアル §4・アーカイブ準拠)。
+    """サンプル名を newID に付け替える (マニュアル §4・以前の版と同じ)。
 
     [注意] `feature-table group --p-mode sum` は同じ newID を持つ検体を**合算**する。
     newID の重複は 01 で検証済みだが、念のため改名後の検体数が一致することを確かめる。
     """
     log, out = ctx["log"], ctx["out"]
     log.head("04. Relabel (サンプル名の変更)")
-    C.check(ctx, "04", 1, 2, "リード数ファイルのサンプル名変更", "table_cn.qza")   # 条件の照合（261014 E1a）
+    C.check(ctx, "04", 1, 2, "リード数ファイルのサンプル名変更", "table_cn.qza")   # 条件の照合
     d = out / "04_relabel"
-    d.mkdir(parents=True, exist_ok=True)   # ステップ冒頭で明示（アーカイブ準拠）
-    table = merged(ctx)["table"]   # ランが 1 つならそのラン・2 つ以上なら 03_merge/ (261026)
+    d.mkdir(parents=True, exist_ok=True)   # ステップ冒頭で明示（以前の版と同じ）
+    table = merged(ctx)["table"]   # ランが 1 つならそのラン・2 つ以上なら 03_merge/
     md, md_cn = out / "01_metadata" / "sample-metadata.txt", out / "01_metadata" / "sample-metadata_cn.txt"
     table_cn = d / "table_cn.qza"
 
@@ -495,23 +495,23 @@ def _count_samples(log, freq_qza: Path, tmp_dir: Path) -> int:
     tsv = next(tmp_dir.glob("*.tsv"))
     t = pd.read_csv(tsv, sep="\t", dtype=str)
     import shutil
-    shutil.rmtree(tmp_dir)                 # 数え終わったら一時フォルダを消す (07・09 の書き出しと同じ。261021・F5)
+    shutil.rmtree(tmp_dir)                 # 数え終わったら一時フォルダを消す (07・09 の書き出しと同じ)
     return int((~t.iloc[:, 0].astype(str).str.startswith("#")).sum())
 
 
 # ============================================================ 05 Phylogeny
 def step05_phylogeny(ctx: dict) -> None:
     """代表配列から系統樹を作る (MAFFT 整列 → マスク → FastTree → midpoint root)。
-    公式 moving-pictures ＝ マニュアル §6 ＝ アーカイブ。出力 4 つはすべて必須。
+    公式 moving-pictures ＝ マニュアル §6 ＝ 以前の版。出力 4 つはすべて必須。
     入力は 03 の rep-seqs.qza (改名は table 側だけで、ASV の ID は変わらない)。"""
     log, out, cfg = ctx["log"], ctx["out"], ctx["cfg"]
     log.head("05. Phylogeny (系統樹の生成)")
-    C.check(ctx, "05", 1, 1, "系統樹の生成", "aligned-rep-seqs.qza, masked-aligned-rep-seqs.qza, unrooted-tree.qza, rooted-tree.qza")   # 条件の照合（261014 E1a）
-    # 261009 決定（D11b）: threads に関係なく 1 スレッド。2 以上だと QIIME 2 は非決定的な FastTreeMP に切り替わり、
-    # 作り直すたびに木（UniFrac・Faith PD）が変わる（q2-phylogeny plugin_setup.py の説明・点検 F060/F178 の実測）
+    C.check(ctx, "05", 1, 1, "系統樹の生成", "aligned-rep-seqs.qza, masked-aligned-rep-seqs.qza, unrooted-tree.qza, rooted-tree.qza")   # 条件の照合
+    # threads に関係なく 1 スレッド。2 以上だと QIIME 2 は非決定的な FastTreeMP に切り替わり、
+    # 作り直すたびに木（UniFrac・Faith PD）が変わる（q2-phylogeny plugin_setup.py の説明・実測）
     threads = "1"
     d = out / "05_phylogeny"
-    d.mkdir(parents=True, exist_ok=True)   # ステップ冒頭で明示（アーカイブ準拠）
+    d.mkdir(parents=True, exist_ok=True)   # ステップ冒頭で明示（以前の版と同じ）
     seqs = merged(ctx)["rep-seqs"]
     outs = [d / "aligned-rep-seqs.qza", d / "masked-aligned-rep-seqs.qza",
             d / "unrooted-tree.qza", d / "rooted-tree.qza"]
@@ -528,11 +528,11 @@ def step05_phylogeny(ctx: dict) -> None:
 
 # ============================================================ 06 Rarefaction
 def decide_sampling_depth(ctx: dict, d: Path) -> int:
-    """B-4: 下限 floor 以上の検体のうち最小の non-chimeric 本数を depth に採用し、
+    """下限 floor 以上の検体のうち最小の non-chimeric 本数を depth に採用し、
     除外される検体を excluded_samples.tsv に明示する。決めた値は sampling_depth.txt に残し、
     07 diversity も同じ値を読む (再実行しても揺れない)。"""
     log, cfg, out = ctx["log"], ctx["cfg"], ctx["out"]
-    floor = cfg["diversity"]["sampling_depth_floor"]   # 必須 (261021。以前は書かないと 10000)
+    floor = cfg["diversity"]["sampling_depth_floor"]   # 必須 (以前は書かないと 10000)
     t = read_denoising_stats(merged(ctx)["stats"])
     md = pd.read_csv(out / "01_metadata" / "sample-metadata.txt", sep="\t", dtype=str)
     t = t.merge(md[["#SampleID", "newID"]], left_on="sample-id", right_on="#SampleID", how="left")
@@ -555,7 +555,7 @@ def decide_sampling_depth(ctx: dict, d: Path) -> int:
         log(f"下限 {floor:,} 未満: 06_rarefaction/excluded_samples.tsv:")
         for _, r in low.iterrows():
             log(f"  {r['sample-id']:<16} {str(r['newID']):<26} non-chimeric {int(r[nc]):>8,}")
-        mn = int(low[nc].min())            # 全検体を残すには、除外された検体の最小値以下にする必要がある (261021・F6。以前は最大値を案内していた)
+        mn = int(low[nc].min())            # 全検体を残すには、除外された検体の最小値以下にする必要がある (以前は最大値を案内していた)
         if mn > 0:
             log(f"  ※ 全検体を残したいなら、新しい実験フォルダで config の sampling_depth_floor を {mn:,} 以下にしてください")
         else:
@@ -569,13 +569,13 @@ def decide_sampling_depth(ctx: dict, d: Path) -> int:
 
 def step06_rarefaction(ctx: dict) -> None:
     """rarefaction curve。公式 moving-pictures 準拠 (既定 metrics ＋ 系統樹あり)。
-    [注意] マニュアル §8・アーカイブにある chao1 版 (旧 3/5・5/5)は **公式に無いため採らない** (260914 判断)。
+    [注意] マニュアル §8・以前の版にある chao1 版 (旧 3/5・5/5)は **公式に無いため採らない**。
     その結果、段数は 5 → 3 になった。"""
     log, out = ctx["log"], ctx["out"]
     log.head("06. Rarefaction (sampling-depth の決定)")
-    C.check(ctx, "06", 1, 3, "sampling-depth の動的決定", "sampling_depth.txt, excluded_samples.tsv")   # 条件の照合（261014 E1a）
+    C.check(ctx, "06", 1, 3, "sampling-depth の動的決定", "sampling_depth.txt, excluded_samples.tsv")   # 条件の照合
     d = out / "06_rarefaction"
-    d.mkdir(parents=True, exist_ok=True)   # ステップ冒頭で明示（アーカイブ準拠）
+    d.mkdir(parents=True, exist_ok=True)   # ステップ冒頭で明示（以前の版と同じ）
     depth = decide_sampling_depth(ctx, d)
     table_cn = out / "04_relabel" / "table_cn.qza"
     tree = out / "05_phylogeny" / "rooted-tree.qza"
@@ -595,12 +595,12 @@ def step06_rarefaction(ctx: dict) -> None:
 
 # ============================================================ 07 Diversity
 def step07_diversity(ctx: dict) -> None:
-    """α・β多様性 (core-metrics-phylogenetic)。公式 moving-pictures ＝ マニュアル §7 ＝ アーカイブ。
+    """α・β多様性 (core-metrics-phylogenetic)。公式 moving-pictures ＝ マニュアル §7 ＝ 以前の版。
     depth は 06 が決めた sampling_depth.txt を読む (再実行しても揺れない)。
     `--output-dir` は既存ディレクトリを拒否するので、代表的な出力の有無でスキップを判定する。"""
     log, out, cfg = ctx["log"], ctx["out"], ctx["cfg"]
     log.head("07. Diversity (多様性の解析)")
-    C.check(ctx, "07", 1, 2, "α・β多様性ファイルの生成", "rarefied_table.qza, shannon_vector.qza, …")   # 条件の照合（261014 E1a）
+    C.check(ctx, "07", 1, 2, "α・β多様性ファイルの生成", "rarefied_table.qza, shannon_vector.qza, …")   # 条件の照合
     d = out / "07_diversity"
     depth_file = out / "06_rarefaction" / "sampling_depth.txt"
     if not depth_file.exists():
@@ -613,26 +613,26 @@ def step07_diversity(ctx: dict) -> None:
     sentinel = [d / "rarefied_table.qza", d / "shannon_vector.qza",
                 d / "weighted_unifrac_distance_matrix.qza", d / "bray_curtis_pcoa_results.qza"]
     # `--output-dir` は存在しないディレクトリを要求する。空なら消し、成果物がそろっていればスキップ判定に任せる。
-    # 途中で失敗して成果物が欠けたフォルダが残っていたら止めて案内する（261015: --force を廃止したため。自動では消さない）
+    # 途中で失敗して成果物が欠けたフォルダが残っていたら止めて案内する（--force を廃止したため。自動では消さない）
     if d.exists() and not any(d.iterdir()):
         d.rmdir()
     if d.exists() and not all(x.exists() for x in sentinel):
         log("  [エラー] 07_diversity が途中までしか作られていません (前回の実行が途中で止まった可能性)。")
         log("  ※ 07_diversity をゴミ箱へ移してから実行してください")
         raise SystemExit(1)
-    # [注意] 07 だけはフォルダを作らない。`--output-dir` が自分で作る（アーカイブも mkdir していない）
+    # [注意] 07 だけはフォルダを作らない。`--output-dir` が自分で作る（以前の版も mkdir していない）
     Q.run(log, "07", 1, 2, "α・β多様性ファイルの生成", sentinel, [
         "diversity", "core-metrics-phylogenetic",
         "--i-phylogeny", str(out / "05_phylogeny" / "rooted-tree.qza"),
         "--i-table", str(out / "04_relabel" / "table_cn.qza"),
         "--p-sampling-depth", str(depth),
         "--p-n-jobs-or-threads", threads,
-        "--p-random-seed", str(seed),          # 261009 決定（D11a）: 希薄化の種を固定
+        "--p-random-seed", str(seed),          # 希薄化の種を固定
         "--m-metadata-file", str(out / "01_metadata" / "sample-metadata_cn.txt"),
         "--output-dir", str(d),
     ])
 
-    # 2/2 作図側へ渡す TSV（アーカイブ準拠の改名）
+    # 2/2 作図側へ渡す TSV（以前の版と同じ改名）
     todo = [("*_vector.qza", "alpha-diversity.tsv"),
             ("*_distance_matrix.qza", "distance-matrix.tsv"),
             ("*_pcoa_results.qza", "ordination.txt")]
@@ -651,7 +651,7 @@ def step07_diversity(ctx: dict) -> None:
     if tmp.exists():
         import shutil
         shutil.rmtree(tmp)
-    for t in targets:                                  # 書き出したファイルを箇条書き（260925 指定）
+    for t in targets:                                  # 書き出したファイルを箇条書き
         log(f"  - {t.name}")
 
 
@@ -685,15 +685,15 @@ def read_classifier_facts(path: Path) -> dict[str, str]:
 
 
 def verify_classifier(ctx: dict) -> Path:
-    """B-5: 分類器は自作しない。config が指すファイルの存在を確認し、素性をログに残す。
+    """分類器は自作しない。config が指すファイルの存在を確認し、素性をログに残す。
 
-    [注意] md5 照合は行わない (260915 判断で廃止)。完全性はダウンロード時に人が 1 度確認する運用。
-    [注意] SILVA 版・領域・habitat・DOI は **config に書かず、付属ファイルから読む** (260915 判断)。
+    [注意] md5 照合は行わない (廃止)。完全性はダウンロード時に人が 1 度確認する運用。
+    [注意] SILVA 版・領域・habitat・DOI は **config に書かず、付属ファイルから読む**。
        config に書き写すと実ファイルと食い違いうるため、実物を単一の情報源にする。
     """
     log, cfg = ctx["log"], ctx["cfg"]
     try:
-        path = classifier_path(cfg)              # 01 の前にも同じ確認を通している (261021・C7)。途中で消えたときだけここで止まる
+        path = classifier_path(cfg)              # 01 の前にも同じ確認を通している。途中で消えたときだけここで止まる
     except SystemExit as e:
         log(str(e))
         raise SystemExit(1)
@@ -712,17 +712,17 @@ def verify_classifier(ctx: dict) -> Path:
 
 
 def step09_taxonomy(ctx: dict) -> None:
-    """細菌の同定。番号・出力名はアーカイブ準拠 (8 段)。公式 = マニュアル = アーカイブで形は一致。"""
+    """細菌の同定。番号・出力名は以前の版と同じ (8 段)。公式 = マニュアル = 以前の版で形は一致。"""
     log, out, cfg = ctx["log"], ctx["out"], ctx["cfg"]
     log.head("09. Taxonomy (細菌の同定)")
-    C.check(ctx, "09", 1, 8, "代表配列分類結果ファイルの生成", "rep-seqs_classified.qza")   # 条件の照合（261014 E1a）
+    C.check(ctx, "09", 1, 8, "代表配列分類結果ファイルの生成", "rep-seqs_classified.qza")   # 条件の照合
     d = out / "09_taxonomy"
-    d.mkdir(parents=True, exist_ok=True)   # ステップ冒頭で明示（アーカイブ準拠）
-    tcfg = cfg["taxonomy"]                 # 必須 (261021。以前は書かないと order・family・genus と 0.7)
+    d.mkdir(parents=True, exist_ok=True)   # ステップ冒頭で明示（以前の版と同じ）
+    tcfg = cfg["taxonomy"]                 # 必須 (以前は書かないと order・family・genus と 0.7)
     ranks = [str(x).strip().lower() for x in tcfg["collapse_ranks"]]
     conf = str(tcfg["confidence"])
     n_jobs = str(cfg["classifier"]["n_jobs"])
-    classifier = ctx.get("classifier") or verify_classifier(ctx)   # 08 で確認済み（260928: 分類器の記録は 08 に出す）
+    classifier = ctx.get("classifier") or verify_classifier(ctx)   # 08 で確認済み（分類器の記録は 08 に出す）
 
     seqs = merged(ctx)["rep-seqs"]
     table_cn = out / "04_relabel" / "table_cn.qza"
@@ -750,7 +750,7 @@ def step09_taxonomy(ctx: dict) -> None:
     # 3/8 .tsv 化（export は taxonomy.tsv を吐くので改名）
     cls_tsv = d / "rep-seqs_classified.tsv"
     if not cls_tsv.exists():
-        log.step("09", 3, 8, False, "代表配列分類結果ファイルの .tsv 化", cls_tsv.name)   # 改名後の名前を出す (261019・F258)
+        log.step("09", 3, 8, False, "代表配列分類結果ファイルの .tsv 化", cls_tsv.name)   # 改名後の名前を出す
         Q.run(log, "09", 3, 8, "代表配列分類結果ファイルの .tsv 化", [d / "taxonomy.tsv"], [
             "tools", "export", "--input-path", str(cls), "--output-path", str(d),
         ], force=True, quiet_head=True)
@@ -785,7 +785,7 @@ def step09_taxonomy(ctx: dict) -> None:
             "--p-level", str(lv), "--o-collapsed-table", str(qza),
         ])
 
-    # 8/8 .tsv 化（export → biom → tsv。アーカイブは .txt だが中身はタブ区切りなので .tsv とする）
+    # 8/8 .tsv 化（export → biom → tsv。以前の版は .txt だが中身はタブ区切りなので .tsv とする）
     import subprocess, shutil
     for r, lv in resolved:
         nm = RANK_JA[RANK_PREFIX[r]]

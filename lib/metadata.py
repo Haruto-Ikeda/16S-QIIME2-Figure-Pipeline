@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""metadata.py — ラン・SampleSheet・検体情報 CSV を突き合わせて sample-metadata を作る (01。261022 に新しい設計へ)。
+"""metadata.py — ラン・SampleSheet・検体情報 CSV を突き合わせて sample-metadata を作る (01)。
 
-入力 (すべて人が置く。config の runs:・sample_info: で指す。設計の正本 README「FASTQ の置き方」)
+入力 (すべて人が置く。config の runs:・sample_info: で指す)
   runs/<YYMMDD>_M<4 桁>/fastq/          FASTQ (名前は M<4 桁>P<4 桁>N<4 桁>_S…_L001_R1_001.fastq.gz)
   runs/<YYMMDD>_M<4 桁>/SampleSheet.txt そのランの検体表 (タブ区切り・1 列目 #SampleID)
   <YYMMDD>_<P 番号 4 桁>_….csv          検体情報 (2 行目 Project No.・7 行目が列名・No. / Sample_name / Group_name / Subgroup_name)
@@ -10,7 +10,7 @@
   sample-metadata.txt     1 列目 #SampleID = FASTQ の ID。Run・Project・SampleSheet の列・群・newID (右端)
   sample-metadata_cn.txt  1 列目 #SampleID = newID (検体名)。ほかは上と同じ並び (Sample_name・newID を除く)
   sample_information.csv  解析した検体の検体情報 CSV の全列 (左は上と同じ列・No.)。10 がリード数を足して 00_info/ に写す
-                          (CSV を読むのは 01 の 1 回だけにして、図と表の食い違いを防ぐ。261024 決定・案 B)
+                          (CSV を読むのは 01 の 1 回だけにして、図と表の食い違いを防ぐ)
   行は ID の順 (M → P → N)
 
 CSV の読み取り仕様はコードに固定する (config に書かない)。形が変わったら黙って追随せず、止めて気づけるようにするため。
@@ -23,14 +23,14 @@ from pathlib import Path
 import pandas as pd
 
 # ---- CSV の固定仕様（config に出さない。変わったら止める）----
-CSV_HEADER_ROW = 7          # 1 始まり（260925 に 6 → 7: 修正した CSV が正本。6 行目は空行）
-CSV_PROJECT_ROW = 2         # 2 行目 = 「Project No.,<番号>」(261021 決定・3-4。ファイル名の番号と照らし合わせる)
+CSV_HEADER_ROW = 7          # 1 始まり（修正した CSV が正本。6 行目は空行）
+CSV_PROJECT_ROW = 2         # 2 行目 = 「Project No.,<番号>」(ファイル名の番号と照らし合わせる)
 COL_NO = "No."
 COL_NAME = "Sample_name"
 COL_GROUP = "Group_name"
 COL_SUBGROUP = "Subgroup_name"
 
-ID_RE = re.compile(r"^M(\d{4})P(\d{4})N(\d{4})$")   # 検体の ID (261021 決定・②)
+ID_RE = re.compile(r"^M(\d{4})P(\d{4})N(\d{4})$")   # 検体の ID
 
 # ---- QIIME 2 の識別子ルール ----
 ALLOWED = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_:|")
@@ -38,9 +38,9 @@ MAX_LEN = 36
 RESERVED_CI = {"id", "sampleid", "sample id", "sample-id",
                "featureid", "feature id", "feature-id"}
 RESERVED_CS = {"#SampleID", "#Sample ID", "#OTUID", "#OTU ID", "sample_name"}
-# QIIME 2 が数として読む名前 (qiime2.Metadata.load で 36 通りを照らした。float() は nan・inf・1_000 でずれるので使わない。261102)
+# QIIME 2 が数として読む名前 (qiime2.Metadata.load で 36 通りを照らした。float() は nan・inf・1_000 でずれるので使わない)
 NUMERIC_RE = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
-UTF8_SHOW_MAX = 5           # UTF-8 でない行を、エラーに最大何行出すか (261102 決定・案 2)
+UTF8_SHOW_MAX = 5           # UTF-8 でない行を、エラーに最大何行出すか
 UTF8_SHOW_WIDTH = 30        # [ここ] の前後に何文字出すか
 
 
@@ -53,12 +53,12 @@ def _die(msg: str) -> None:
 
 
 def _at(p: Path) -> str:
-    """場所の示し方: ラン名/ファイル (例 250101_M0001/SampleSheet.txt)。無いものを指すときだけ絶対パスを使う (261023 決定・案 a)。"""
+    """場所の示し方: ラン名/ファイル (例 250101_M0001/SampleSheet.txt)。無いものを指すときだけ絶対パスを使う。"""
     return f"{p.parent.name}/{p.name}"
 
 
 def _list(items) -> str:
-    """値を「a, b, c」と並べる (リストの [ ] や ' ' を出さない。261023 決定)。"""
+    """値を「a, b, c」と並べる (リストの [ ] や ' ' を出さない)。"""
     return ", ".join(str(x) for x in items)
 
 
@@ -67,7 +67,7 @@ def _lines(items) -> str:
 
 
 def _not_utf8_where(path: Path) -> str:
-    """UTF-8 でない文字のある行を、行番号と前後の文字で示す (最大 UTF8_SHOW_MAX 行と合計の行数。261102 決定・案 2)。
+    """UTF-8 でない文字のある行を、行番号と前後の文字で示す (最大 UTF8_SHOW_MAX 行と合計の行数)。
     行番号はファイルの行で数える (セルの中の改行があると Excel の行番号とずれる)。"""
     found: list[str] = []
     for no, raw in enumerate(re.split(rb"\r\n|\r|\n", path.read_bytes().removeprefix(b"\xef\xbb\xbf")), 1):
@@ -82,8 +82,8 @@ def _not_utf8_where(path: Path) -> str:
 
 # ---------------------------------------------------------------- FASTQ
 def fastq_ids(fastq_dir: Path) -> dict[str, dict[str, Path]]:
-    """fastq/ の FASTQ を {ID: {"R1": ファイル, "R2": ファイル}} にする。ID は QIIME 2 の Casava 規則と同じく右から '_' で区切る (点検 F191)。
-    FASTQ 以外・Mac の隠しファイル (._*) があれば止める (点検 F245。読み込みに混ざると分かりにくく止まるため)。"""
+    """fastq/ の FASTQ を {ID: {"R1": ファイル, "R2": ファイル}} にする。ID は QIIME 2 の Casava 規則と同じく右から '_' で区切る。
+    FASTQ 以外・Mac の隠しファイル (._*) があれば止める (読み込みに混ざると分かりにくく止まるため)。"""
     if not fastq_dir.is_dir():
         _die(f"FASTQ のフォルダがありません: {fastq_dir}")
     stray = sorted(p.name for p in fastq_dir.iterdir() if not p.name.endswith(".fastq.gz") or p.name.startswith("."))
@@ -109,13 +109,13 @@ def fastq_ids(fastq_dir: Path) -> dict[str, dict[str, Path]]:
 # ---------------------------------------------------------------- SampleSheet
 def read_sample_sheet(path: Path) -> pd.DataFrame:
     """ランの検体表を文字のまま読む。同じ #SampleID が 2 行あれば、使わない行 (相乗りしたほかの方の検体) でも止める
-    (261021 決定・④-2・点検 F209。261023 に「使う行だけ」も検討したが、シートの壊れに気づけるよう全行のまま)。"""
+    (「使う行だけ」も検討したが、シートの壊れに気づけるよう全行のまま)。"""
     try:
         ss = pd.read_csv(path, sep="\t", dtype=str, keep_default_na=False, encoding="utf-8-sig")
-    except UnicodeDecodeError:                                    # 261102: 場所を出す (A2)
+    except UnicodeDecodeError:                                    # 場所を出す
         _die(f"SampleSheet.txt を読めません: UTF-8 でない文字があります ({_at(path)})\n" + _not_utf8_where(path)
              + "     この文字を消すか打ち直して、UTF-8 で保存し直してください (自動で文字コードを切り替えません)")
-    except pd.errors.ParserError as e:                            # 261027: CSV と同じく案内して止める
+    except pd.errors.ParserError as e:                            # CSV と同じく案内して止める
         _die(f"SampleSheet.txt を読めません: {type(e).__name__} ({_at(path)})\n"
              "     UTF-8 で保存し直してください (自動で文字コードを切り替えません)")
     if ss.columns[0] != "#SampleID":
@@ -131,17 +131,17 @@ def read_sample_sheet(path: Path) -> pd.DataFrame:
 def _read_csv(path: Path, **kw) -> pd.DataFrame:
     try:
         return pd.read_csv(path, encoding="utf-8-sig", dtype=str, keep_default_na=False, **kw)
-    except UnicodeDecodeError:                                    # 261102: 場所を出す (A2)
+    except UnicodeDecodeError:                                    # 場所を出す
         _die(f"検体情報 CSV を読めません: UTF-8 でない文字があります ({path.name})\n" + _not_utf8_where(path)
              + "     この文字を消すか打ち直して、UTF-8 (Excel の「CSV UTF-8」) で保存し直してください (自動で文字コードを切り替えません)")
-    except pd.errors.ParserError as e:                            # 点検 F190・F192・F246
+    except pd.errors.ParserError as e:
         _die(f"検体情報 CSV を読めません: {type(e).__name__} ({path.name})\n"
              "     CSV を UTF-8 (Excel の「CSV UTF-8」) で保存し直してください (自動で文字コードを切り替えません)")
 
 
 def read_sample_info(path: Path, pnum: int, log) -> pd.DataFrame:
-    """検体情報 CSV を固定仕様で読む。2 行目の Project No. がファイル名の番号と違えば止める (261021 決定・3-4)。
-    すべて文字のまま読み (点検 F008・F211)、No. の重複・整数でない No.・空欄の名前は止める (点検 F210・F223・F211)。"""
+    """検体情報 CSV を固定仕様で読む。2 行目の Project No. がファイル名の番号と違えば止める。
+    すべて文字のまま読み、No. の重複・整数でない No.・空欄の名前は止める。"""
     head = _read_csv(path, header=None, nrows=CSV_PROJECT_ROW)
     row = [str(x).strip() for x in head.iloc[CSV_PROJECT_ROW - 1].tolist()]
     if row[0] != "Project No.":
@@ -171,7 +171,7 @@ def read_sample_info(path: Path, pnum: int, log) -> pd.DataFrame:
     empty = df.loc[(df[[COL_NAME, COL_GROUP, COL_SUBGROUP]] == "").any(axis=1), COL_NO].tolist()
     if empty:
         _die(f"検体情報 CSV に、検体名・群・サブグループが空欄の行があります: No. {_list(empty)} ({path.name})")
-    return df.assign(Project=f"P{pnum:04d}")                       # 全列 (残りの列は sample_information.csv に使う。261024)
+    return df.assign(Project=f"P{pnum:04d}")                       # 全列 (残りの列は sample_information.csv に使う)
 
 
 # ---------------------------------------------------------------- 検証
@@ -188,12 +188,12 @@ def validate(df: pd.DataFrame, columns: list[str], log, id_col: str = "#SampleID
                 bad.append(f"{col}「{v}」: {len(v)} 文字 ({MAX_LEN} 文字以内)")
             if v.startswith("#"):
                 bad.append(f"{col}「{v}」: # で始まっています")
-    # 検体名は 04 で ID になるので、予約語も使えない (点検 F179)
+    # 検体名は 04 で ID になるので、予約語も使えない
     hits = sorted(v for v in df[COL_NAME] if v.lower() in RESERVED_CI or v in RESERVED_CS)
     if hits:
         bad.append(f"{COL_NAME}: QIIME 2 の予約語です: {_list(hits)}")
     # 全部が数だと 04 の feature-table group が受け付けない。混在は 04 を通るが、数の名前だけが残ると作図で名前が合わなくなる
-    # (pandas が 123 のような名前を数に読む)。1 つでも数なら止める (261102 決定・案 2)
+    # (pandas が 123 のような名前を数に読む)。1 つでも数なら止める
     hits = sorted(v for v in df[COL_NAME] if NUMERIC_RE.fullmatch(v))
     if hits:
         bad.append(f"{COL_NAME}: 数として読める検体名があります: {_list(hits)} (数字以外の文字を 1 文字以上入れてください。例 _123・M123)")
@@ -218,10 +218,10 @@ def warn_whitespace(raw: pd.DataFrame, columns: list[str], log) -> None:
 
 # ---------------------------------------------------------------- 生成
 def build(runs: list[dict], infos: dict[int, dict], log) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """ラン・SampleSheet・検体情報 CSV を突き合わせて (変更前, 変更後) の metadata を返す (261021〜22 決定・①〜⑥)。
+    """ラン・SampleSheet・検体情報 CSV を突き合わせて (変更前, 変更後) の metadata を返す。
     runs = steps.runs_of(cfg)、infos = steps.sample_info_of(cfg) ({P 番号: {path, absent_ok}})。"""
     log("-" * 65)
-    # 検体情報 CSV を先に読む (exclude・absent_ok の検体名をログに出すため。261022 決定)
+    # 検体情報 CSV を先に読む (exclude・absent_ok の検体名をログに出すため)
     info = pd.concat([read_sample_info(v["path"], p, log) for p, v in sorted(infos.items())], ignore_index=True)
     info["_P"] = info["Project"].str[1:].astype(int)
 
@@ -229,23 +229,23 @@ def build(runs: list[dict], infos: dict[int, dict], log) -> tuple[pd.DataFrame, 
         hit = info.loc[(info["_P"] == p) & (info[COL_NO] == n), COL_NAME]
         return hit.iloc[0] if len(hit) else "(検体情報 CSV に無い検体)"
 
-    runs = sorted(runs, key=lambda r: r["m"])                   # ランは M の順 (ログも表の ID の順とそろえる。261023 決定)
+    runs = sorted(runs, key=lambda r: r["m"])                   # ランは M の順 (ログも表の ID の順とそろえる)
     rows, seen_fastq = [], []                                    # seen_fastq = FASTQ がある (P, N) (exclude で外したものも含む)
     for r in runs:
         ids = fastq_ids(r["fastq"])
         bad = sorted(i for i in ids if not ID_RE.fullmatch(i))
         if bad:
-            _die(f"FASTQ の ID が M<4 桁>P<4 桁>N<4 桁> の形ではありません ({_at(r['fastq'])}):\n" + _lines(bad))   # ④-3
+            _die(f"FASTQ の ID が M<4 桁>P<4 桁>N<4 桁> の形ではありません ({_at(r['fastq'])}):\n" + _lines(bad))
         other = sorted(i for i in ids if ID_RE.fullmatch(i).group(1) != r["m"][1:])
         if other:
-            _die(f"ほかのランの FASTQ ({r['m']} 以外) があります ({_at(r['fastq'])}):\n" + _lines(other))   # ④-4
+            _die(f"ほかのランの FASTQ ({r['m']} 以外) があります ({_at(r['fastq'])}):\n" + _lines(other))
         miss_ex = sorted(set(r["exclude"]) - set(ids))
         if miss_ex:
             _die(f"config の exclude に、このランに無い ID があります ({r['name']}):\n" + _lines(miss_ex))
         ss = read_sample_sheet(r["sheet"])
         not_in = sorted(set(ids) - set(ss["#SampleID"]))
         if not_in:
-            _die(f"SampleSheet.txt に載っていない FASTQ があります ({_at(r['sheet'])}):\n" + _lines(not_in))   # ④-1
+            _die(f"SampleSheet.txt に載っていない FASTQ があります ({_at(r['sheet'])}):\n" + _lines(not_in))
         seen_fastq += [tuple(int(x) for x in ID_RE.fullmatch(i).groups()[1:]) for i in ids]
         use = sorted(set(ids) - set(r["exclude"]))
         sel = ss[ss["#SampleID"].isin(use)].copy()
@@ -253,7 +253,7 @@ def build(runs: list[dict], infos: dict[int, dict], log) -> tuple[pd.DataFrame, 
         rows.append(sel)
         log(f"{r['name']}: FASTQ {sum(len(v) for v in ids.values())} ファイル (検体 {len(ids)} 件)"
             f"・SampleSheet {len(ss)} 行のうち {len(sel)} 行を使う")
-        if r["exclude"]:                                         # ID と検体名を 1 行ずつ (261022 決定)
+        if r["exclude"]:                                         # ID と検体名を 1 行ずつ
             log(f"  exclude {len(r['exclude'])} 件:")
             for x in sorted(r["exclude"]):
                 p, n = (int(v) for v in ID_RE.fullmatch(x).groups()[1:])
@@ -264,17 +264,17 @@ def build(runs: list[dict], infos: dict[int, dict], log) -> tuple[pd.DataFrame, 
     pn = m["#SampleID"].str.extract(ID_RE)
     m["_P"], m["_N"] = pn[1].astype(int), pn[2].astype(int)
 
-    # 同じ検体 (P・N) が 2 つのランに残っていないか (読み足し。6-7)
+    # 同じ検体 (P・N) が 2 つのランに残っていないか (読み足し)
     dup = m[m.duplicated(["_P", "_N"], keep=False)].sort_values(["_P", "_N"])
     if len(dup):
         _die("同じ検体 (P・N) が 2 つのランにあります (読み足しなら、どちらかのランの exclude に書いてください):\n"
              + _lines(f"P{p:04d}N{n:04d}: " + ", ".join(sorted(g["#SampleID"])) for (p, n), g in dup.groupby(["_P", "_N"])))
 
-    # 検体情報 CSV を P 番号で選び、N で No. を引く (③)
+    # 検体情報 CSV を P 番号で選び、N で No. を引く
     noinfo = sorted(set(m["_P"]) - set(infos))
     if noinfo:
         _die("FASTQ の P 番号に当たる検体情報 CSV が config の sample_info: にありません: " + ", ".join(f"P{p:04d}" for p in noinfo))
-    # ログ: CSV ごとの absent_ok を、No. と検体名で 1 行ずつ (261022 決定)
+    # ログ: CSV ごとの absent_ok を、No. と検体名で 1 行ずつ
     for p, v in sorted(infos.items()):
         log(f"検体情報 CSV (P{p:04d}): {v['path'].name}・{int((info['_P'] == p).sum())} 行")
         if v["absent_ok"]:
@@ -287,14 +287,14 @@ def build(runs: list[dict], infos: dict[int, dict], log) -> tuple[pd.DataFrame, 
     dupn = sorted(set(names[names.duplicated()]))
     if dupn:
         _die(f"検体情報 CSV に同じ検体名 ({COL_NAME}) が 2 行以上あります (CSV をまたぐものを含む。04 で別の検体が合算されるため):\n"
-             + _lines(dupn))                                         # 3-5
+             + _lines(dupn))
     m = m.merge(info[["_P", COL_NO, COL_NAME, COL_GROUP, COL_SUBGROUP]], left_on=["_P", "_N"], right_on=["_P", COL_NO], how="left")
     lost = m[m[COL_NAME].isna()]
     if len(lost):
         _die("検体情報 CSV に対応する No. が無い FASTQ があります:\n"
              + _lines(f"{r['#SampleID']} (P{r['_P']:04d} の No. {r['_N']})" for _, r in lost.iterrows()))
 
-    # CSV に載っているのに FASTQ が無い検体は、absent_ok に書いたものだけ許す (6-8)
+    # CSV に載っているのに FASTQ が無い検体は、absent_ok に書いたものだけ許す
     have = set(seen_fastq)
     for p, v in sorted(infos.items()):
         nos = set(info.loc[info["_P"] == p, COL_NO])
@@ -311,7 +311,7 @@ def build(runs: list[dict], infos: dict[int, dict], log) -> tuple[pd.DataFrame, 
                  + _lines(f"N{n:04d} ({info.loc[(info['_P'] == p) & (info[COL_NO] == n), COL_NAME].iloc[0]})" for n in absent)
                  + "     FASTQ の入れ忘れでなければ、sample_info: のその CSV の absent_ok に書いてください")
 
-    m = m.sort_values("#SampleID").reset_index(drop=True)          # ID の順 (M → P → N。6-9)
+    m = m.sort_values("#SampleID").reset_index(drop=True)          # ID の順 (M → P → N)
     m.insert(2, "Project", m["_P"].map(lambda p: f"P{p:04d}"))
     validate(m, [COL_NAME, COL_GROUP, COL_SUBGROUP], log)
     log(f"検体: {len(m)} 件 (ラン {len(runs)}・プロジェクト {m['Project'].nunique()})・文字種・文字数・先頭文字・重複・予約語の検証: クリア")
@@ -320,9 +320,9 @@ def build(runs: list[dict], infos: dict[int, dict], log) -> tuple[pd.DataFrame, 
     # 変更前: #SampleID・Run・Project・SampleSheet の列・群・newID (右端)
     before = m.drop(columns=["_P", "_N", COL_NO]).copy()
     before["newID"] = m[COL_NAME]
-    # 変更後: 1 列目が newID。ほかは変更前と同じ並び (Sample_name・newID は 1 列目と同じなので外す。261022 決定・案 a)
+    # 変更後: 1 列目が newID。ほかは変更前と同じ並び (Sample_name・newID は 1 列目と同じなので外す)
     after = before.drop(columns=[COL_NAME, "newID"]).assign(**{"#SampleID": before["newID"]})
-    # 検体情報: 変更前の列 (newID を除く・Sample_name の前に No.) ＋ CSV の残りの列。解析した検体だけ・ID の順 (261024 決定)
+    # 検体情報: 変更前の列 (newID を除く・Sample_name の前に No.) ＋ CSV の残りの列。解析した検体だけ・ID の順
     left = [c for c in before.columns if c != "newID"]
     left.insert(left.index(COL_NAME), COL_NO)
     rest = [c for c in info.columns if c not in left and c not in ("_P", "Project")]

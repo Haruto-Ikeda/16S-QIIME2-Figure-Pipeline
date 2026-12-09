@@ -1,11 +1,11 @@
-"""各ステップの条件の記録と照合 (261014 決定・E1a 案 b)。
+"""各ステップの条件の記録と照合。
 
 01〜09 は出力があれば飛ばす。そのままだと config や検体情報を変えても古い結果で進み、記録と中身が食い違う。
 そこで各ステップのフォルダに、そのステップの条件を `_conditions.json` として残し、飛ばす前に今の条件と照らし合わせる。
-- 違えば止める。解析の条件を変えるときは実験フォルダ自体を新しく作る (261015 方針)ので、その旨を案内する。自動では消さない。
+- 違えば止める。解析の条件を変えるときは実験フォルダ自体を新しく作る方針なので、その旨を案内する。自動では消さない。
 - 記録が無い既存の出力 (このしくみを入れる前の出力)は、今の条件で記録して進む ([注記] に出す。照合はしていない)。
 - 上流のステップの記録の要約 (digest)も一緒に残す。上流だけ作り直されて下流が古いまま、という食い違いも止められる。
-threads は結果を変えないので照らし合わせない (05 の系統樹は常に 1 スレッド。D11)。
+threads は結果を変えないので照らし合わせない (05 の系統樹は常に 1 スレッド)。
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def _md5(path: Path) -> str:
 def own(ctx: dict, step: str) -> dict:
     """そのステップ自身の条件 (キー = ログに出す名前)。md5: で始まる値は中身の要約 (値そのものはログに出さない)。"""
     cfg, exp, base = ctx["cfg"], ctx["exp"], ctx["base"]
-    if step == "01":                               # ラン・SampleSheet・検体情報 CSV・exclude・absent_ok (261022 に新しい設計へ)
+    if step == "01":                               # ラン・SampleSheet・検体情報 CSV・exclude・absent_ok
         from .steps import runs_of, sample_info_of
         c = {}
         for r in runs_of(cfg):
@@ -43,7 +43,7 @@ def own(ctx: dict, step: str) -> dict:
             c[f"検体情報 CSV P{p:04d} ({v['path'].name})"] = _md5(v["path"])
             c[f"P{p:04d}: absent_ok"] = sorted(v["absent_ok"])
         return c
-    if step == "03":                               # ランごとの quality_control (261026)
+    if step == "03":                               # ランごとの quality_control
         from .steps import runs_of
         return {f"{r['name']}: quality_control.{k}": v for r in runs_of(cfg) for k, v in r["qc"].items()}
     if step == "06":
@@ -113,7 +113,7 @@ def check(ctx: dict, step: str, n: int, total: int, title: str, outs: str) -> No
             lines.append(f"    上流の {dep} ({STEP_DIRS[dep]}): 前回と違う条件で作り直されています")
     if not lines:
         return
-    # 261015 方針: QIIME 2 の解析（01〜09）の条件を変えるときは、実験フォルダ自体を新しく作る（同じフォルダで一部を作り直さない）
+    # 方針: QIIME 2 の解析（01〜09）の条件を変えるときは、実験フォルダ自体を新しく作る（同じフォルダで一部を作り直さない）
     log(f"{step}  {n}/{total}|　中止　|{title}: 既存) {outs}")
     log("  [エラー] 既存の出力は、今の config と違う条件で作られています。")
     for ln in lines:

@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""plotstyle.py — 作図の体裁 (Skills/figure-plotting の規約に揃える)。
+"""plotstyle.py — 作図の体裁 (作図の規約に揃える)。
 
-設計の正本は ../README.md「作図パイプラインの設計」節。
-**コードは Scripts/figure/ と共有しない** (260917 決定・規約の例外)が、
-数値と描き方は Scripts/figure/plot_summary.py に合わせてある (右余白だけは 261125 に 16S 側を先に 4 → 6 mm にした):
-  **点の重なりをほどく処理 (spread_overlaps) を入れてある**＝#1・#3 (dots_mean_sd。261202 に入れ、261203 に改良版へ替えた) と
-  #10 の棒 (figures.fig12_taxon_bar。261205)。16S は点を描いたあとで set_ylim を呼ぶので、spread_on_ylim で `ylim_changed` に繋ぎ、
+**コードはほかの作図スクリプトと共有しない** (規約の例外)が、
+数値と描き方はほかの作図スクリプトに合わせてある (右余白だけは 16S 側を先に 4 → 6 mm にした):
+  **点の重なりをほどく処理 (spread_overlaps) を入れてある**＝#1・#3 (dots_mean_sd) と
+  #10 の棒 (figures.fig12_taxon_bar)。16S は点を描いたあとで set_ylim を呼ぶので、spread_on_ylim で `ylim_changed` に繋ぎ、
   軸が決まるたびに点の位置を引き直す (figure 側は軸を決めてから点を描く)。
   固定 mm レイアウト (tight_layout / bbox_inches="tight" は使わない)・軸高 48 mm・前景 #222222・
   フォント 基準 9 / 軸ラベル 10 / 星 9・箱の幅 0.55・群色の透明度 0.55・点は前景色。
@@ -23,20 +22,20 @@ from pathlib import Path  # noqa: E402
 
 MM = 1 / 25.4
 GREY = "#222222"
-PLOT_H_MM = 48                 # 軸高（全図共通。260923 決定: 46 → 48 mm。上位 12 タクソン × 4 mm = 48 mm でヒートマップとそろう）
-# 文字の大きさ（260921 決定・規約 Skills/figure-plotting §3）: 軸ラベル 8・目盛 8・星 9・群名 8・タイトル 9・凡例 8・カラーバー 8・注記 7・マスの中 8
+PLOT_H_MM = 48                 # 軸高（全図共通。46 mm から 48 mm にした。上位 12 タクソン × 4 mm = 48 mm でヒートマップとそろう）
+# 文字の大きさ: 軸ラベル 8・目盛 8・星 9・群名 8・タイトル 9・凡例 8・カラーバー 8・注記 7・マスの中 8
 FS_TICK, FS_LABEL, FS_STAR, FS_NOTE = 8, 8, 9, 7
-FS_LEGEND, FS_CBAR, FS_CELL = 8, 8, 8     # 注記 7・カラーバー 8（260923 に 7 → 8: 軸ラベル・目盛と同じ）・行列のマスの中 8
-# 余白は全図で固定（260921 決定・規約全体）: 左 15・右 6・上 13・下 20 mm（上は 260923 に 5 → 13: #10 の長いタクソン名を 3 行まで折り返して収めるため。下は 260921 に 15 → 20。
-# 右は 261125 に 4 → 6: #10 のタイトルを右余白の上まで書いて 3 行に収めるため）。凡例は図に入れず別ファイルに出す
+FS_LEGEND, FS_CBAR, FS_CELL = 8, 8, 8     # 注記 7・カラーバー 8（7 から 8 にした: 軸ラベル・目盛と同じ）・行列のマスの中 8
+# 余白は全図で固定: 左 15・右 6・上 13・下 20 mm（上は 5 から 13 にした: #10 の長いタクソン名を 3 行まで折り返して収めるため。下は 15 から 20 にした。
+# 右は 4 から 6 にした: #10 のタイトルを右余白の上まで書いて 3 行に収めるため）。凡例は図に入れず別ファイルに出す
 MARGIN_L, MARGIN_R, MARGIN_T, MARGIN_B = 15, 6, 13, 20
-# 横軸は「目盛 1 つあたりの幅」を固定（260921 決定・確定。規約 Skills/figure-plotting §3）
+# 横軸は「目盛 1 つあたりの幅」を固定
 MM_PER_GROUP = 8              # 群の図: 1 群 = 8 mm。群名は 45° に傾ける
-MIN_GROUP_COLS = 3            # 群の図: 群が 2 つ以下でも図の幅は 3 群と同じにする（足りない分は右余白に足す。261125 決定: 2 群の #10 でタイトルが上に切れたため）
-READS_PER_UNIT, MM_PER_UNIT = 5000, 16  # #2 の横軸: 5,000 リード = 16 mm・目盛は 5,000 刻み（260929 決定で 2,000 リード 8 mm から変更。目盛を少なくするため）
+MIN_GROUP_COLS = 3            # 群の図: 群が 2 つ以下でも図の幅は 3 群と同じにする（足りない分は右余白に足す。2 群の #10 でタイトルが上に切れたため）
+READS_PER_UNIT, MM_PER_UNIT = 5000, 16  # #2 の横軸: 5,000 リード = 16 mm・目盛は 5,000 刻み（2,000 リード 8 mm から変更。目盛を少なくするため）
 XLABEL_ROT = 45
 XLABEL_FS = 8
-STAR_PAD_PT = -4.0             # 星と横棒の隙間（plot_summary と同じ）
+STAR_PAD_PT = -4.0             # 星と横棒の隙間（ほかの作図スクリプトと同じ）
 JITTER_SEED = 0                # 点の横ずらしの乱数（決定論的にする）
 
 plt.rcParams.update({
@@ -48,7 +47,7 @@ plt.rcParams.update({
     "xtick.color": GREY, "ytick.color": GREY,
     "pdf.fonttype": 42, "ps.fonttype": 42,
     "mathtext.default": "regular",   # 下付きなどの数式部分も本文と同じ Helvetica で描く
-    "hatch.linewidth": 0.6,          # 斜線の太さ (style.groups の hatch。261201 本人決定の見本と同じ 0.6 pt)
+    "hatch.linewidth": 0.6,          # 斜線の太さ (style.groups の hatch。0.6 pt)
 })
 
 
@@ -59,7 +58,7 @@ def p_stars(p: float) -> str:
     return "***" if p < 0.001 else "**" if p < 0.01 else "*" if p < 0.05 else ""
 
 
-@functools.lru_cache(maxsize=None)                 # 同じ文字列を何度も測るので覚えておく (タイトルの折り返しで 1 字ずつ測るため。261125)
+@functools.lru_cache(maxsize=None)                 # 同じ文字列を何度も測るので覚えておく (タイトルの折り返しで 1 字ずつ測るため)
 def text_mm(s: str, fontsize: float) -> float:
     """文字列の幅を実測して mm で返す (ラベルの重なりを実測で避けるため)。"""
     fig = plt.figure()
@@ -86,7 +85,7 @@ def nice_step(span: float) -> float:
 
 
 def choose_ylim(dlo: float, dhi: float, n_levels: int) -> tuple[float, float, float]:
-    """y 軸の (下端, 上端, 刻み)。Scripts/figure/plot_summary.py の choose_ylim と同じ規則:
+    """y 軸の (下端, 上端, 刻み)。ほかの作図スクリプトの choose_ylim と同じ規則:
     正値のみなら 0 基底 / 有意差ブラケットの段数ぶん上端を軸高の一定割合で確保 / 目盛は丸い刻み。"""
     span = max(dhi - dlo, 1e-9)
     lo = dlo - span * 0.08 if dlo < 0 else 0.0
@@ -103,9 +102,9 @@ def choose_ylim(dlo: float, dhi: float, n_levels: int) -> tuple[float, float, fl
 
 def draw_brackets(ax, xpos: dict, sig_pairs: list, data_top: float, lo: float, hi: float) -> float:
     """有意ペアのブラケットを data_top より上に積む。収まらなければ上端を伸ばして返す。
-    (Scripts/figure/plot_summary.py の draw_brackets と同じ描き方)
+    (ほかの作図スクリプトの draw_brackets と同じ描き方)
     要素は (a, b, 文字) か (a, b, 文字, 線を引くか)。線を引かない要素は「n < 3」など検定しなかった印で、
-    文字だけをブラケットと同じ段の高さに書く (a == b なら群の真上。261009 決定)。"""
+    文字だけをブラケットと同じ段の高さに書く (a == b なら群の真上)。"""
     if not sig_pairs:
         return hi
     n = len(sig_pairs)
@@ -123,7 +122,7 @@ def draw_brackets(ax, xpos: dict, sig_pairs: list, data_top: float, lo: float, h
     ax.set_ylim(lo, hi)
     per_pt = (hi - lo) / max(ax_pt, 1e-9)
     ax._brackets = dict(xpos=xpos, pairs=sig_pairs, data_top=data_top, ax_pt=ax_pt,
-                        step_pt=step / per_pt, h_pt=h / per_pt, artists=[])   # 軸を伸ばしたあと同じ見た目で描き直すため (261020・F122)
+                        step_pt=step / per_pt, h_pt=h / per_pt, artists=[])   # 軸を伸ばしたあと同じ見た目で描き直すため
     _place_brackets(ax, step, h)
     return hi
 
@@ -148,7 +147,7 @@ def _place_brackets(ax, step: float, h: float) -> None:
 
 def keep_brackets(ax) -> None:
     """目盛をそろえるために縦軸を伸ばしたあと、ブラケットを描いたときと同じ見た目 (pt) で描き直す。
-    ブラケットの間隔の決め方は変えず、伸ばした分は一番上のブラケットの上の余白になる (261020 決定・F122)。"""
+    ブラケットの間隔の決め方は変えず、伸ばした分は一番上のブラケットの上の余白になる。"""
     b = getattr(ax, "_brackets", None)
     if not b:
         return
@@ -186,7 +185,7 @@ def fixed_axes(ax_w: float, ax_h: float = PLOT_H_MM, pad_r: float = 0.0):
 
 
 def group_pad_mm(n_groups: int) -> float:
-    """群の図で右余白に足す幅。群が MIN_GROUP_COLS (3) より少ないとき、足りない群の数 × 8 mm (261125 決定)。"""
+    """群の図で右余白に足す幅。群が MIN_GROUP_COLS (3) より少ないとき、足りない群の数 × 8 mm。"""
     return MM_PER_GROUP * max(0, MIN_GROUP_COLS - n_groups)
 
 
@@ -212,16 +211,16 @@ def rotated_label_mm(s: str, fs: float = XLABEL_FS, rot: float = XLABEL_ROT) -> 
 
 def labels_overflow(labels: list[str]) -> list[tuple[str, float]]:
     """下余白 (20 mm)に収まらない可能性のある群名を返す (目盛の長さ＋目盛と文字の隙間を含めて判定)。
-    16S パイプラインの図は clipped_labels (描いた位置で判定) に替えた (261204)。これは Scripts/figure/plot_16s_taxon.py が使う。"""
+    16S パイプラインの図は clipped_labels (描いた位置で判定) に替えた。これはほかの作図スクリプトが使う。"""
     gap_mm = (plt.rcParams["xtick.major.size"] + plt.rcParams["xtick.major.pad"]) / 72 * 25.4
     return [(s, h) for s in labels if (h := rotated_label_mm(s) + gap_mm) > MARGIN_B]
 
 
 def clipped_labels(fig, texts) -> dict[str, list[tuple[str, float]]]:
-    """描いた図で、文字の箱が紙の下か左から出ているものを返す (261204 決定。推定の式をやめ、描いた位置で判定する)。
+    """描いた図で、文字の箱が紙の下か左から出ているものを返す (推定の式をやめ、描いた位置で判定する)。
     返り値: {"下": [(文字, 収めるのに要る余白 mm), …], "左": [...]}。要る余白 = 余白 − 箱の端の位置 (紙の外なら負)。
     箱は文字の高さ (下がりの部分を含む) で測るので、インクより最大 0.5 mm ほど厳しめ。
-    先に図を一度描く (描く前に位置を読むと、最初の文字の位置がずれる。261204 に実測で確認)。"""
+    先に図を一度描く (描く前に位置を読むと、最初の文字の位置がずれる。実測で確認)。"""
     fig.canvas.draw()
     out = {"下": [], "左": []}
     for t in texts:
@@ -238,13 +237,13 @@ def clipped_labels(fig, texts) -> dict[str, list[tuple[str, float]]]:
 
 
 def group_xticklabels(ax, labels: list[str]) -> list:
-    """群名を横軸の目盛に 45° で書く (#1・#3・#9 UpSet・#10 で共通。261204 にまとめた)。書いた文字を返す。"""
+    """群名を横軸の目盛に 45° で書く (#1・#3・#9 UpSet・#10 で共通)。書いた文字を返す。"""
     ax.set_xticks(range(len(labels)))
     return ax.set_xticklabels(labels, fontsize=XLABEL_FS, rotation=XLABEL_ROT, ha="right", rotation_mode="anchor")
 
 
 def box_panel(labels: list[str], ylabel: str):
-    """群ごとの箱ひげ＋点の枠を作る。横幅 = 1 群 8 mm × 群の数 (260921 決定)。2 群以下は 3 群の図と同じ幅 (261125)。
+    """群ごとの箱ひげ＋点の枠を作る。横幅 = 1 群 8 mm × 群の数。2 群以下は 3 群の図と同じ幅。
     返り値: (fig, ax, xpos)"""
     fig, ax = group_axes(len(labels))
     ax.set_ylabel(ylabel)
@@ -254,29 +253,29 @@ def box_panel(labels: list[str], ylabel: str):
     return fig, ax, {i: i for i in range(len(labels))}
 
 
-DOT_S = 10                     # 群の図の点の大きさ（面積）。14 と 10 を実物で比べて 10 に決定（260921）
+DOT_S = 10                     # 群の図の点の大きさ（面積）。14 と 10 を実物で比べて 10 に決定
 DOT_JITTER = 0.2               # 点の横の散らし幅（±。1 群の幅 = 1）。乱数の種は JITTER_SEED で固定
-# 重なった点を横へずらす（261203 本人決定。Scripts/figure/plot_summary.spread_overlaps と同じ規則）。
+# 重なった点を横へずらす（ほかの作図スクリプトの spread_overlaps と同じ規則）。
 # 散らしが乱数なので、同じ値・近い値の検体が近くに落ちると点が重なり、図の点の数が n と合わなくなる。
 DOT_DIAM_MM = 2.0 * (DOT_S / np.pi) ** 0.5 * 25.4 / 72.0   # 点の直径 mm（面積 pt^2 → 直径 mm）
 DOT_MIN_GAP_MM = DOT_DIAM_MM   # これより近い点どうしは重なっているとみなす（中心間距離 = 直径 ＝ 円が接する）
-SPREAD_HALF = 0.4              # 重なった点をずらしてよい範囲（±。1 群の幅 = 1。plot_summary.SPREAD_HALF と同じ）
+SPREAD_HALF = 0.4              # 重なった点をずらしてよい範囲（±。1 群の幅 = 1。ほかの作図スクリプトの SPREAD_HALF と同じ）
 MEAN_HALF = 0.25               # 平均の横線の半分の長さ（1 群の幅の約半分 = ±0.25）
-MEAN_LW = 0.8                  # 平均の横線の太さ (pt)。エラーバー・軸と同じ 0.8 pt（260921 決定。1.2 と比較）
+MEAN_LW = 0.8                  # 平均の横線の太さ (pt)。エラーバー・軸と同じ 0.8 pt（1.2 と比較）
 
 
-HATCH_LW = 0.6                 # 斜線の太さ (pt)。棒の外枠と同じ (261201 本人決定の見本と同じ)
+HATCH_LW = 0.6                 # 斜線の太さ (pt)。棒の外枠と同じ
 HATCH_EDGE_LW = 0.6            # 斜線の棒の外枠 (白地の棒の形が分かるように)
 
 
 def hatch_of(n: int) -> str:
-    """斜線の本数 → matplotlib の hatch。本数 1 = 1 インチに 3 本・45 度 (261201 に 1200 dpi で数えて確かめた)。"""
+    """斜線の本数 → matplotlib の hatch。本数 1 = 1 インチに 3 本・45 度 (1200 dpi で数えて確かめた)。"""
     return "/" * int(n)
 
 
 def patch_kw(look, alpha: float = 1.0, edge_lw: float = HATCH_EDGE_LW) -> dict:
     """棒・帯・凡例の四角の塗り方 (2.0.0)。look = 群の見た目 (plotcfg.filled の辞書) か色の文字列。
-    斜線なし → 群の色 (alpha) で塗る / 斜線あり → 白地に群の色 (alpha) の斜線と外枠 (261201 本人決定: 線も塗りと同じ濃さ)。"""
+    斜線なし → 群の色 (alpha) で塗る / 斜線あり → 白地に群の色 (alpha) の斜線と外枠 (線も塗りと同じ濃さ)。"""
     if isinstance(look, str):
         look = {"color": look, "hatch": 0}
     rgba = (*matplotlib.colors.to_rgb(look["color"]), alpha)
@@ -286,7 +285,7 @@ def patch_kw(look, alpha: float = 1.0, edge_lw: float = HATCH_EDGE_LW) -> dict:
 
 
 def inner_edge(patch):
-    """斜線の四角 (白地) の外枠を内側に描く (261201 本人指示「外枠で大きさが変わらないように」)。
+    """斜線の四角 (白地) の外枠を内側に描く (外枠で大きさが変わらないようにするため)。
     線を 2 倍の太さにして四角自身で切り抜くので、見える線は内側の半分 (= 元の太さ) だけになり、外形は塗りの四角と同じ。
     外枠の無い四角 (塗り) はそのまま。"""
     if patch.get_hatch() and patch.get_linewidth() > 0:
@@ -308,9 +307,9 @@ def scatter_look(ax, x, y, look: dict, s: float, **kw):
 
 
 def spread_overlaps(jx, v, center, y_tol, min_gap):
-    """重なった点だけを横へずらす（261203 本人決定。261202 の版を置き換え）。
+    """重なった点だけを横へずらす。
 
-    Scripts/figure/plot_summary.spread_overlaps と同じ規則（コードは共有しない方針なので写し）:
+    ほかの作図スクリプトと同じ規則（コードは共有しない方針なので写し）:
     値の小さい順に置き、置いた点と中心間が直径より近ければ、±SPREAD_HALF 群の中で元に一番近い空きへ横にずらす。"""
     jx = np.array(jx, dtype=float)
     v = np.asarray(v, dtype=float)
@@ -339,7 +338,7 @@ def dot_diam_mm(s: float) -> float:
 
 
 def spread_on_ylim(ax, pts):
-    """y 軸が決まってから、重なった点を横へずらす（261202。#1・#3 の dots_mean_sd と #10 の棒で使う）。
+    """y 軸が決まってから、重なった点を横へずらす（#1・#3 の dots_mean_sd と #10 の棒で使う）。
 
     16S は点を描いたあとで ax.set_ylim を呼ぶ（有意差のブラケット・目盛 5 個で軸が伸びる）ので、
     `ylim_changed` に繋いで軸が決まるたびに点の位置を引き直す。pts = [(群の位置, 値, 元の x, 点の直径 mm,
@@ -361,7 +360,7 @@ def spread_on_ylim(ax, pts):
 def dots_mean_sd(ax, data: list, colors: list[str], hollow: list | None = None,
                  looks: list[dict] | None = None) -> list[tuple[float, float]]:
     """群ごとの点 (群色・ランダムに横へ散らす・種は固定)＋平均の横線＋SD のエラーバー (前景色・キャップあり)。
-    16S パイプラインの箱ひげ図をこの形に置き換えた (260921 指示。n = 3 の実験が多いため)。
+    16S パイプラインの箱ひげ図をこの形に置き換えた (n = 3 の実験が多いため)。
     hollow[i] が True の点は白抜き (中を白・外枠は群色)。looks[i] = 群の見た目 (記号・白抜き・大きさ。2.0.0)。
     返り値: 群ごとの (平均, SD)。"""
     rng = np.random.default_rng(JITTER_SEED)
@@ -371,7 +370,7 @@ def dots_mean_sd(ax, data: list, colors: list[str], hollow: list | None = None,
     ax.tick_params(axis="x", length=plt.rcParams["ytick.major.size"], width=plt.rcParams["axes.linewidth"])
     ax.set_xlim(-0.5, len(data) - 0.5)
     stats = []
-    pts = []        # 重なりを均すために点を覚えておく（y 軸が決まってから引き直す。261202）
+    pts = []        # 重なりを均すために点を覚えておく（y 軸が決まってから引き直す）
     for i, (v, c) in enumerate(zip(data, colors)):
         v = np.asarray(v, float)
         x = i + rng.uniform(-DOT_JITTER, DOT_JITTER, len(v))
@@ -394,14 +393,14 @@ def dots_mean_sd(ax, data: list, colors: list[str], hollow: list | None = None,
         if len(v) > 1:
             ax.errorbar(i, m, yerr=sd, fmt="none", ecolor=GREY, elinewidth=0.8, capsize=2.5, capthick=0.8, zorder=4)
         stats.append((m, sd))
-    spread_on_ylim(ax, pts)   # y 軸が決まってから、重なった点を横へずらす（261202）
+    spread_on_ylim(ax, pts)   # y 軸が決まってから、重なった点を横へずらす
     return stats
 
 
-# ---------------- サブグループの記号（メタボローム lib/plots.py と同じ規則） ----------------
+# ---------------- サブグループの記号（ほかの作図スクリプトと同じ規則） ----------------
 SUBGROUP_MARKERS = ["o", "s", "^", "D", "v", "P", "X", "*", "<", ">", "h"]
-OPEN_LW = 0.6                  # 白抜きの記号の外枠の太さ (pt)。260921 決定（0.9/0.6/0.4/0.3 と白塗りの有無を実物で比較）
-OPEN_FACE = "white"            # 白抜きの中身を白で塗る（重なっても下の線が透けず、白抜きと分かる。260921 決定）
+OPEN_LW = 0.6                  # 白抜きの記号の外枠の太さ (pt)。0.9/0.6/0.4/0.3 と白塗りの有無を実物で比較
+OPEN_FACE = "white"            # 白抜きの中身を白で塗る（重なっても下の線が透けず、白抜きと分かる）
 
 
 def subgroup_markers(subgroups: dict) -> dict:
@@ -428,7 +427,7 @@ def scatter_subgroup(ax, x, y, color, spec: dict, marker: str, s: float = 14, **
 
 
 def save_legend(path, G, markers: dict | None = None, present_subs: list | None = None, log=None) -> None:
-    """凡例を別ファイルに出す (260921 決定。規約「同一凡例は 1 つに集約」)。
+    """凡例を別ファイルに出す (規約「同一凡例は 1 つに集約」)。
     群 (色)だけの版と、群＋サブグループ (記号)の版を作れる。"""
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
@@ -466,7 +465,7 @@ def save_legend(path, G, markers: dict | None = None, present_subs: list | None 
                               ms=5 * float(spec.get("scale", 1.0)) ** 0.5, **style))
         rows.append(("Subgroup" + (f"\n({G.open_note})" if G.open_note and any(
             G.subgroups.get(x, {}).get("open") for x in present_subs) else ""), h_s, list(present_subs)))
-    # 高さは他の図と同じ（下 20 + 軸 48 + 上 13 = 81 mm。Keynote でグリッドにそろえるため。260921 指示）。
+    # 高さは他の図と同じ（下 20 + 軸 48 + 上 13 = 81 mm。Keynote でグリッドにそろえるため）。
     # 横幅は中身を実測して決める。上端は軸の上端（上余白 5 mm）にそろえ、Group と Subgroup のあいだは 1 行ぶん空ける。
     fig_h = MARGIN_B + PLOT_H_MM + MARGIN_T
     line_mm = FS_LEGEND / 72 * 25.4 * 1.2
@@ -482,8 +481,8 @@ def save_legend(path, G, markers: dict | None = None, present_subs: list | None 
             right_mm = max(right_mm, 2 + bb.width / fig.dpi * 25.4)
         return right_mm, y_mm - line_mm
 
-    # 高さに収まらないときは列を増やす（高さ 81 mm は変えず、横に広げる。260925 決定・案 B）
-    for ncol in range(1, max(len(h) for _, h, _ in rows) + 1):   # 列数に上限は設けない（群が多いほど横に伸びる。260925 指示）
+    # 高さに収まらないときは列を増やす（高さ 81 mm は変えず、横に広げる）
+    for ncol in range(1, max(len(h) for _, h, _ in rows) + 1):   # 列数に上限は設けない（群が多いほど横に伸びる）
         fig = plt.figure(figsize=(400 * MM, fig_h * MM))
         legends = []
         for title, handles, labels in rows:
@@ -503,23 +502,23 @@ def save_legend(path, G, markers: dict | None = None, present_subs: list | None 
     if bottom_mm > fig_h - 2:
         msg = (f"  [注意] 凡例が高さ {fig_h:.0f} mm に収まっていない可能性があります: {Path(path).name}"
                f" (必要な高さ 約 {bottom_mm + 2:.0f} mm)")
-        (log or print)(msg)                       # ログと注記の一覧に残す (261021 決定・F3。以前は print だけ。見切れの恐れなので [注意])
+        (log or print)(msg)                       # ログと注記の一覧に残す (以前は print だけ。見切れの恐れなので [注意])
     fig.savefig(path)
     plt.close(fig)
 
 
-# ---------------- 散布図（PCA・PCoA）の規約（260921 確定・Skills/figure-plotting §3） ----------------
+# ---------------- 散布図（PCA・PCoA）の規約 ----------------
 SCATTER_AX_MM = PLOT_H_MM      # 軸は 48 × 48 mm（軸高と同じ。交差形式の 1 マスも同じ）
 SCATTER_S = 14                 # 点の大きさ（面積）
 ORIGIN_LINE = dict(color="#DDDDDD", lw=0.5, zorder=0)
-ELLIPSE_LEVEL = 0.95           # 群ごとの 95% データ楕円（χ² 近似・半径一定。261009 D8 決定 b）
-TITLE_FS = 9                   # 上余白に書く「何の指標か」のタイトル（260921 指定: 9 pt）
+ELLIPSE_LEVEL = 0.95           # 群ごとの 95% データ楕円（χ² 近似・半径一定）
+TITLE_FS = 9                   # 上余白に書く「何の指標か」のタイトル（9 pt）
 
 
 def data_ellipse(x, y, level: float = ELLIPSE_LEVEL):
     """群の 95% データ楕円 (χ² 近似。二変量正規ならその群の検体の level が入る範囲)。n < 3 なら None。
     半径 r = sqrt(χ²(level; 2)) ≈ 2.45 SD で n によらず一定 (vegan ordiellipse(kind="sd", conf=0.95) と同じ)。
-    261009 D8 で Hotelling T² (n が小さいと SD の数倍〜28 倍に膨らむ)から変更。
+    Hotelling T² (n が小さいと SD の数倍〜28 倍に膨らむ)から変更した。
     返り値: dict(cx, cy, width, height, angle, n)"""
     from scipy import stats as _st
     pts = np.column_stack([np.asarray(x, float), np.asarray(y, float)])
@@ -551,8 +550,8 @@ def symmetric_ticks(lim: float, inner: float = 0.8) -> list[float]:
     return [i * step for i in range(-k, k + 1)]
 
 
-TITLE_MAX_LINES = 3            # タイトルは 3 行まで（上余白 13 mm に入る行数。260923）
-# タイトルの切れ目（261125 決定）: `;` の直後・1 つだけの `_` の直後・1 つだけの `-` の直後・`--other` の直前。`__`（空の階級の印）と `--` は割らない（261021・F4）
+TITLE_MAX_LINES = 3            # タイトルは 3 行まで（上余白 13 mm に入る行数）
+# タイトルの切れ目: `;` の直後・1 つだけの `_` の直後・1 つだけの `-` の直後・`--other` の直前。`__`（空の階級の印）と `--` は割らない
 TITLE_BREAKS = r"(?<=;)|(?<=[^_]_)(?=[^_])|(?<=[^-]-)(?=[^-])|(?<=[^-])(?=--other)"
 
 
@@ -584,7 +583,7 @@ def _fill_lines(parts: list[str], width_mm: float, fs: float, join: bool) -> tup
 
 
 def wrap_title(name: str, width_mm: float, fs: float = TITLE_FS, max_lines: int = TITLE_MAX_LINES) -> str:
-    """タイトルを幅 (群の図では軸 + 右余白 = group_title_mm) に収まるよう折り返す (260923 決定・261125 に手順を変更)。
+    """タイトルを幅 (群の図では軸 + 右余白 = group_title_mm) に収まるよう折り返す。
     1. 切れ目 (TITLE_BREAKS) だけで max_lines 行に入れば、それを使う (語の途中では切らない)。
     2. 入らなければ、幅に入らない語だけを文字の途中で切り、前の行の続きから詰める。
     3. それでも入らなければ、切れ目を使わず幅いっぱいまで詰める。
@@ -602,7 +601,7 @@ def wrap_title(name: str, width_mm: float, fs: float = TITLE_FS, max_lines: int 
     return "\n".join(lines)
 
 
-# 値の軸は目盛 5 個（4 等分）にそろえ、刻みは下の候補から「収まる一番小さいもの」を選ぶ（260924 決定・全図共通）。
+# 値の軸は目盛 5 個（4 等分）にそろえ、刻みは下の候補から「収まる一番小さいもの」を選ぶ（全図共通）。
 # 候補を 1/2/2.5/5 系に限ると上端の無駄が平均 39%（16S #10 の上位 60 タクソンで実測）。広げると 18% に下がる
 TICK_N = 4
 TICK_CAND = (1, 1.5, 2, 2.5, 3, 4, 5, 7.5)
@@ -634,11 +633,11 @@ def fixed_ticks(ax, lo: float, hi: float, axis: str = "y") -> tuple[float, float
     return lo, top
 
 
-VIRIDIS_TOP = 0.95     # 連続の色は viridis の 0〜95% を使う（一番明るい黄色は使わない。全図共通・261009 決定）
+VIRIDIS_TOP = 0.95     # 連続の色は viridis の 0〜95% を使う（一番明るい黄色は使わない。全図共通）
 
 
 def viridis():
-    """全図共通の連続の色: viridis の 0〜VIRIDIS_TOP。マスの中の文字は白 (261009 決定)。"""
+    """全図共通の連続の色: viridis の 0〜VIRIDIS_TOP。マスの中の文字は白。"""
     import matplotlib.colors as mc
     import matplotlib.pyplot as plt
     return mc.LinearSegmentedColormap.from_list("viridis_095", plt.get_cmap("viridis")(np.linspace(0, VIRIDIS_TOP, 256)))

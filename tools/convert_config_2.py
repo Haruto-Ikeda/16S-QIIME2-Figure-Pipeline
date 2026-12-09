@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # env: rachis-qiime2-2026.7 (実行:
 #   ~/miniconda3/envs/rachis-qiime2-2026.7/bin/python convert_config_2.py <config か図の設定 YAML>... [--write --backup-dir DIR])
-"""1.x の config を、16S パイプライン 2.0.0 の書き方に書き換える (261201)。
+"""1.x の config を、16S パイプライン 2.0.0 の書き方に書き換える。
 
 対象は 2 種類 (ファイルの中身で見分ける):
   1. 16S パイプラインの config (input/16S/config.yaml)
      grouping の見た目の設定 (group_subgroup_colors・show_group_subgroup・subgroups・subgroup_open_note) を、
      grouping (group_order・use_subgroup・subgroup_order) と style (groups・subgroups・open_note) に分ける。
-  2. 汎用作図 Scripts/figure/plot_16s_taxon.py の図の設定 (figure_taxon-*.yaml)
+  2. 別の作図スクリプト (このリポジトリには含まれない) の図の設定 (figure_taxon-*.yaml)
      series.colors: {系列: 色} を series.style: {系列: {color: 色}} にする。
 
 書き換えの決まり (見た目は 1.x で描いていたものと同じにする。plotcfg.legacy_to_new):
